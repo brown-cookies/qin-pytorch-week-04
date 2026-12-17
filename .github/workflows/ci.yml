@@ -1,0 +1,31 @@
+name: CI
+
+on:
+    pull_request:
+    push:
+        branches: [main]
+
+permissions:
+    contents: read
+
+jobs:
+    test:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-python@v7
+              with:
+                  python-version: "3.12"
+                  cache: pip
+            # - name: Install packages (CPU torch)
+            #   run: |
+            #       python -m pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+            #       python -m pip install --no-deps -e .
+            # - name: Split Dataset
+            #   run: python -m src.main split --out split.json
+            # - name: Tests
+            #   run: python -m pytest
+            # - name: Smoke training run
+            #   run: python -m src.main train --smoke --out runs/smoke
+            # - name: Evaluate released checkpoint
+            #   run: python -m scripts.ci
