@@ -1,11 +1,25 @@
+from collections.abc import Callable
+
 import torch.nn as nn
-import torchvision.models as models
+
+MODELS: dict[str, Callable[..., nn.Module]] = {}
+
+DEFAULT_MODEL = "transformer"
 
 
-class MyModel(nn.Module):
-    def __init__(self, n_classes: int):
-        super().__init__()
-        self.net = ...
+def register_model(name: str):
+    def decorator(cls):
+        if name in MODELS:
+            raise ValueError(f"model {name!r} is already registered")
+        MODELS[name] = cls
+        return cls
 
-    def forward(self, X):
-        return self.net(X)
+    return decorator
+
+
+def build_model(name: str, n_classes: int) -> nn.Module:
+    if name not in MODELS:
+        registered = ", ".join(sorted(MODELS)) or "none yet"
+        raise ValueError(f"Unknown model {name!r}. Registered: {registered}")
+
+    return MODELS[name](n_classes=n_classes)
