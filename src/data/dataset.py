@@ -5,8 +5,6 @@ from src.data.pipeline import CLASS_NAMES
 
 
 class AGNewsDataset(Dataset):
-    """One AG News frame: data_train (cut into train and val) or data_test (used whole)."""
-
     def __init__(self, frame: pd.DataFrame):
         self.texts = frame["text"].tolist()
         self.labels = frame["label"].tolist()

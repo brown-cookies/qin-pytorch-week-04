@@ -1,6 +1,8 @@
 import pandas as pd
 
+from src.data.clean import clean_text, deduplicate, drop_near_deduplicate, drop_train_test_overlap
 from src.data.download import get_dataset_paths
+
 
 CLASS_NAMES = ["World", "Sports", "Business", "Sci/Tech"]
 COLUMNS = ["text", "label"]
@@ -35,11 +37,19 @@ def check_frames(train: pd.DataFrame, test: pd.DataFrame) -> None:
 
 
 def load_data(root):
-    """Return (train_df, test_df): the official AG News train and test sets."""
+    """Return (train_df, test_df): the official AG News sets"""
     paths = get_dataset_paths(root)
 
     train = pd.read_parquet(paths["train"])
     test = pd.read_parquet(paths["test"])
+
+    train["text"] = train["text"].map(clean_text)
+    test["text"] = test["text"].map(clean_text)
+
+    train = drop_train_test_overlap(train, test)
+    train = drop_near_deduplicate(deduplicate(train))
+
+    test = drop_near_deduplicate(deduplicate(test))
 
     check_frames(train, test)
 
