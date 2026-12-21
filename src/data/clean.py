@@ -9,12 +9,13 @@ from sklearn.neighbors import NearestNeighbors
 
 NEAR_DUP_THRESHOLD = 0.9
 
-_NUMERIC_ENTITY = re.compile(r"(?<=\S)&?#(\d{2,3});")
-_NAMED_ENTITY = re.compile(r"&?\b(lt|gt|amp|quot);")
+_NUMERIC_ENTITY = re.compile(r"&?#(\d{2,3});")
+_NAMED_ENTITY = re.compile(r"&?\b(lt|gt|amp|quot|apos|nbsp|nsbp);")
 _HTML_TAG = re.compile(r"</?[a-zA-Z][^>\n]*>")
 _BACKSLASH = re.compile(r"\\+")
 _SPACES = re.compile(r"\s+")
-_NAMED = {"lt": "<", "gt": ">", "amp": "&", "quot": '"'}
+_NAMED = {"lt": "<", "gt": ">", "amp": "&", "quot": '"', "apos": "'",
+          "nbsp": " ", "nsbp": " "}
 
 
 def _numeric_entity(match: re.Match) -> str:

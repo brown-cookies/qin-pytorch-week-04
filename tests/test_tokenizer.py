@@ -1,4 +1,4 @@
-from src.data.preprocessing import word_level_tokenizer
+from src.data.tokenizer import word_level_tokenizer
 
 
 def test_empty_string_should_return_empty():

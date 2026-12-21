@@ -1,11 +1,73 @@
+import hashlib
+import inspect
+import shutil
+from pathlib import Path
+
 import pandas as pd
 
-from src.data.clean import clean_text, deduplicate, drop_near_deduplicate, drop_train_test_overlap
-from src.data.download import get_dataset_paths
+from src.data import clean as clean_module
+from src.data.clean import (
+    NEAR_DUP_THRESHOLD, clean_text, deduplicate, drop_near_deduplicate,
+    drop_train_test_overlap,
+)
+from src.data.download import DATASET_DIRNAME, FILES, get_dataset_paths
 
 
 CLASS_NAMES = ["World", "Sports", "Business", "Sci/Tech"]
 COLUMNS = ["text", "label"]
+
+CACHE_VERSION = 1
+CACHE_PREFIX = "clean-"
+
+
+def _build(paths):
+    """The slow part: clean, remove train/test overlap, dedupe."""
+    train = pd.read_parquet(paths["train"])
+    test = pd.read_parquet(paths["test"])
+
+    train["text"] = train["text"].map(clean_text)
+    test["text"] = test["text"].map(clean_text)
+
+    train = drop_train_test_overlap(train, test)
+    train = drop_near_deduplicate(deduplicate(train))
+
+    test = drop_near_deduplicate(deduplicate(test))
+
+    return train, test
+
+
+def data_key() -> str:
+    """Fingerprint of everything that decides what `load_data` returns."""
+    h = hashlib.sha256()
+    h.update(f"{CACHE_VERSION}:{NEAR_DUP_THRESHOLD}".encode())
+
+    for split in ("train", "test"):
+        h.update(FILES[split][1].encode())
+
+    h.update(inspect.getsource(clean_module).encode())
+    h.update(inspect.getsource(_build).encode())
+
+    return h.hexdigest()[:16]
+
+
+def _cache_dir(root) -> Path:
+    return Path(root) / DATASET_DIRNAME / f"{CACHE_PREFIX}{data_key()}"
+
+
+def _write_cache(cache: Path, train, test) -> None:
+    """Write both frames to a temporary folder, then rename it into place."""
+    tmp = cache.with_name(cache.name + ".tmp")
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True)
+
+    train.to_parquet(tmp / "train.parquet", index=False)
+    test.to_parquet(tmp / "test.parquet", index=False)
+
+    tmp.rename(cache)
+
+    for old in cache.parent.glob(f"{CACHE_PREFIX}*"):
+        if old != cache:
+            shutil.rmtree(old, ignore_errors=True)
 
 
 def check_frames(train: pd.DataFrame, test: pd.DataFrame) -> None:
@@ -37,19 +99,15 @@ def check_frames(train: pd.DataFrame, test: pd.DataFrame) -> None:
 
 
 def load_data(root):
-    """Return (train_df, test_df): the official AG News sets"""
-    paths = get_dataset_paths(root)
+    """Return (train_df, test_df): the official AG News sets, cleaned."""
+    cache = _cache_dir(root)
 
-    train = pd.read_parquet(paths["train"])
-    test = pd.read_parquet(paths["test"])
-
-    train["text"] = train["text"].map(clean_text)
-    test["text"] = test["text"].map(clean_text)
-
-    train = drop_train_test_overlap(train, test)
-    train = drop_near_deduplicate(deduplicate(train))
-
-    test = drop_near_deduplicate(deduplicate(test))
+    if (cache / "train.parquet").exists() and (cache / "test.parquet").exists():
+        train = pd.read_parquet(cache / "train.parquet")
+        test = pd.read_parquet(cache / "test.parquet")
+    else:
+        train, test = _build(get_dataset_paths(root))
+        _write_cache(cache, train, test)
 
     check_frames(train, test)
 

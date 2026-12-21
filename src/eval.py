@@ -13,22 +13,14 @@ from sklearn.metrics import (
 def compute_metrics(y_true, y_pred, n_classes: int) -> dict:
     """Accuracy, macro precision/recall/F1 and the confusion matrix."""
     labels = list(range(n_classes))
-
-    accuracy = accuracy_score(y_true, y_pred)
-    confusion = confusion_matrix(y_true, y_pred, labels=labels)
-    f1 = f1_score(
-        y_true, y_pred, average="macro", zero_division=0)
-    precision = precision_score(
-        y_true, y_pred, average="macro", zero_division=0)
-    recall = recall_score(
-        y_true, y_pred, average="macro", zero_division=0)
+    macro = dict(labels=labels, average="macro", zero_division=0)
 
     return {
-        "accuracy": float(accuracy),
-        "confusion": confusion.tolist(),
-        "f1": float(f1),
-        "precision": float(precision),
-        "recall": float(recall),
+        "accuracy": float(accuracy_score(y_true, y_pred)),
+        "confusion": confusion_matrix(y_true, y_pred, labels=labels).tolist(),
+        "f1": float(f1_score(y_true, y_pred, **macro)),
+        "precision": float(precision_score(y_true, y_pred, **macro)),
+        "recall": float(recall_score(y_true, y_pred, **macro)),
     }
 
 
@@ -43,10 +35,8 @@ def evaluate_model(*, model, loader, n_classes, device):
         X = X.to(device)
         y = y.to(device)
         z = model(X)
-
-        probs = ...
-
-        y_pred.append(probs.cpu().numpy())
+        preds = torch.argmax(z, dim=1)
+        y_pred.append(preds.cpu().numpy())
         y_true.append(y.cpu().numpy())
 
     return compute_metrics(

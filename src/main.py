@@ -11,11 +11,13 @@ def main(argv=None) -> int:
         "run": lambda: command.command_run(
             seeds=args.seed, model_name=args.model, lr=args.lr,
             epochs=args.epochs, batch=args.batch, workers=args.workers,
+            resume_from=args.resume_from
         ),
         "train": lambda: command.command_train(
             args.out, model_name=args.model, is_smoke=args.smoke,
             lr=args.lr, epochs=args.epochs,
             batch=args.batch, workers=args.workers,
+            resume_from=args.resume_from
         ),
         "split": lambda: command.command_split(args.out),
         "evaluate": lambda: command.command_evaluate(

@@ -9,27 +9,21 @@ from src.checkpoint import (
 )
 from src.config import get_config
 from src.data.pipeline import load_data
+from src.data.split import split_indices, split_train_val_test
+from src.data.tokenizer import word_level_tokenizer
+from src.data.vocabulary import build_vocabulary
 from src.eval import evaluate_model
 from src.helper import (
     export_json, plot_confusion, plot_history, print_numbers
 )
 from src.loader import build_loaders, make_loader
 from src.model import DEFAULT_MODEL, build_model
-from src.split import split_indices, split_train_val_test
 from src.train import build_optimizer, seed_everything, train_model
 
 
-def _load_split(cfg):
-    """Load the dataset and cut it with split.json."""
-    data = load_data(cfg.dataset_root)
-
-    return split_train_val_test(data=data, split_path=cfg.split_path)
-
-
-def _fit(*, split, model_name, cfg, checkpoint_dir, tokenizer=None, collate_fn=None):
+def _fit(*, split, model_name, cfg, checkpoint_dir, vocabulary):
     """Build everything for ONE model and train it."""
-    train_loader, val_loader = build_loaders(split, cfg)
-
+    train_loader, val_loader, test_loader = build_loaders(split, cfg)
     model = build_model(
         model_name, split.n_classes,
     ).to(cfg.device)
@@ -39,26 +33,31 @@ def _fit(*, split, model_name, cfg, checkpoint_dir, tokenizer=None, collate_fn=N
     meta = CheckpointMeta(
         model_name=model_name,
         class_names=split.class_names,
+        vocabulary=vocabulary.to_dict(),
+        min_freq=cfg.min_freq
     )
 
     history = train_model(
-        model=model,
-        train_loader=train_loader,
-        val_loader=val_loader,
-        optimizer=optimizer,
-        criterion=criterion,
-        cfg=cfg,
-        n_classes=split.n_classes,
-        checkpoint_dir=checkpoint_dir,
-        meta=meta,
+        model=model, train_loader=train_loader, val_loader=val_loader,
+        optimizer=optimizer, criterion=criterion, cfg=cfg,
+        n_classes=split.n_classes, checkpoint_dir=checkpoint_dir, meta=meta,
     )
+
     return model, history, val_loader
 
 
-def command_run(*, seeds=(1,), model_name=DEFAULT_MODEL, lr=None, epochs=None, batch=None, workers=None):
+def command_run(*, seeds=(1,), model_name=DEFAULT_MODEL, lr=None,
+                epochs=None, batch=None, workers=None, resume_from=None):
     """Train + validate the model once per seed."""
     cfg = get_config(lr=lr, epochs=epochs, batch=batch, workers=workers)
-    split = _load_split(cfg)
+    data = load_data(cfg.dataset_root)
+    split = split_train_val_test(data=data, split_path=cfg.split_path)
+
+    vocabulary = build_vocabulary(
+        texts=(text for text, _ in split.train),
+        tokenizer=word_level_tokenizer,
+        min_freq=cfg.min_freq
+    )
 
     # for seed in seeds:
     #     print(f"\nRUN SEED {seed}")
@@ -71,7 +70,8 @@ def command_run(*, seeds=(1,), model_name=DEFAULT_MODEL, lr=None, epochs=None, b
 
     #     model, history, val_loader = _fit(
     #         split=split, model_name=model_name, cfg=run_cfg,
-    #         checkpoint_dir=checkpoint_dir,
+    #         checkpoint_dir=checkpoint_dir, vocabulary=vocabulary
+    #         resume_from=resume_from
     #     )
 
     #     load_checkpoint(path=checkpoint_dir / "best_run.pt", model=model)
@@ -106,17 +106,28 @@ def command_split(out):
     print("Split completed!")
 
 
-def command_train(out, model_name=DEFAULT_MODEL, is_smoke=False, lr=None, epochs=None, batch=None, workers=None):
+def command_train(out, model_name=DEFAULT_MODEL, is_smoke=False, lr=None,
+                  epochs=None, batch=None, workers=None, resume_from=None):
     """Train one model and save best_run.pt / last_run.pt into `out`."""
     cfg = get_config(
         is_smoke=is_smoke, lr=lr, epochs=epochs,
         batch=batch, workers=workers
     )
+    data = load_data(cfg.dataset_root)
+    split = split_train_val_test(data=data, split_path=cfg.split_path)
+    vocabulary = build_vocabulary(
+        texts=(text for text, _ in split.train),
+        tokenizer=word_level_tokenizer,
+        min_freq=cfg.min_freq
+    )
 
     seed_everything(cfg.seed)
-    split = _load_split(cfg)
 
-    _fit(split=split, model_name=model_name, cfg=cfg, checkpoint_dir=out)
+    _fit(
+        split=split, model_name=model_name, cfg=cfg,
+        checkpoint_dir=out, vocabulary=vocabulary,
+        resume_from=resume_from
+    )
 
     print("Training completed!")
 
@@ -127,15 +138,14 @@ def command_evaluate(checkpoint, metrics_out, split_set="val", workers=None):
     Everything about the model comes from the checkpoint file.
     """
     cfg = get_config(workers=workers)
-
+    data = load_data(cfg.dataset_root)
+    split = split_train_val_test(data=data, split_path=cfg.split_path)
     ckpt = read_checkpoint(checkpoint)
     meta = meta_from_checkpoint(ckpt)
 
     model = build_model(meta.model_name, meta.n_classes)
     model.load_state_dict(ckpt["model"])
     model.to(cfg.device)
-
-    split = _load_split(cfg)
 
     if split.class_names != meta.class_names:
         raise ValueError("checkpoint class names do not match the dataset")

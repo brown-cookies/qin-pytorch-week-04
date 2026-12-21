@@ -1,7 +1,6 @@
-
 import argparse
 
-from src.model import MyModel, MODELS
+from src.model import DEFAULT_MODEL
 
 
 def _positive_int(value: str) -> int:
@@ -13,6 +12,19 @@ def _positive_int(value: str) -> int:
 
     if parsed < 1:
         raise argparse.ArgumentTypeError("must be at least 1")
+
+    return parsed
+
+
+def _non_negative_int(value: str) -> int:
+    """argparse type: an integer >= 0 (0 workers = load data in the main process)."""
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be an integer") from exc
+
+    if parsed < 0:
+        raise argparse.ArgumentTypeError("must be 0 or greater")
 
     return parsed
 
@@ -48,16 +60,29 @@ def _seed_list(value: str) -> list[int]:
     return seeds
 
 
+def _add_workers(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--workers", type=_non_negative_int, default=None,
+                   help="data loader workers, 0 = none (default: from Config)")
+
+
+def _add_resume_option(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "--resume", type=str, default=None, metavar="CHECKPOINT",
+        help="path to a checkpoint to resume training from (default: none)")
+
+
 def _add_training_options(p: argparse.ArgumentParser) -> None:
     """Options shared by `run` and `train` (so they are written once)."""
+    p.add_argument("--model", default=DEFAULT_MODEL,
+                   help="registered model name (default: %(default)s)")
     p.add_argument("--lr", type=_positive_float, default=None,
-                   help="learning rate (default: from .env)")
+                   help="learning rate (default: from Config)")
     p.add_argument("--epochs", type=_positive_int, default=None,
-                   help="number of epochs (default: from .env)")
+                   help="number of epochs (default: from Config)")
     p.add_argument("--batch", type=_positive_int, default=None,
-                   help="batch size (default: from .env)")
-    p.add_argument("--workers", type=_positive_int, default=None,
-                   help="number of data loader workers (default: from .env)")
+                   help="batch size (default: from Config)")
+    _add_workers(p)
+    _add_resume_option(p)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -93,6 +118,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--set", choices=["val", "test"], default="val",
         help="which split to evaluate on (default: val)"
     )
+    _add_workers(p)
 
     return parser
 

@@ -1,4 +1,3 @@
-
 from dataclasses import dataclass, replace
 from typing import Literal
 
@@ -7,6 +6,7 @@ import torch
 
 @dataclass(frozen=True, slots=True)
 class Config:
+    """All settings live here; the command line overrides some of them."""
     device: Literal["cpu", "cuda"] = "cpu"
     split_seed: int = 76
     seed: int = 42
@@ -17,14 +17,19 @@ class Config:
     lr: float = 0.01
     weight_decay: float = 0.01
     num_workers: int = 4
+    select_by: Literal["val_loss", "val_acc", "val_f1"] = "val_f1"
     dataset_root: str = "./datasets"
     split_path: str = "./split.json"
     figures_path: str = "figures"
 
+    min_freq: int = 2
 
-def get_config(*, is_smoke: bool = False, lr: float | None = None,
+
+def get_config(*,
+               is_smoke: bool = False, lr: float | None = None,
                epochs: int | None = None, batch: int | None = None,
-               workers: int | None = None) -> Config:
+               workers: int | None = None
+               ) -> Config:
     """Build the Config for this run."""
     cfg = Config()
 
