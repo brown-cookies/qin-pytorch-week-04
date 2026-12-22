@@ -42,8 +42,6 @@ Near-copies (TF-IDF cosine >= 0.9, text cleaned, case ignored) can let a model
 | final train | 111,182 |
 | final test | 7,559 |
 
-Exact matching found nothing, yet 852 test rows (11.2%) had a near-copy in train.
-
 Limits: paraphrases are not detected. The test set was deduplicated, so scores
 are not directly comparable to published results.
 

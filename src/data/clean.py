@@ -1,4 +1,5 @@
 """Text cleaning, exact deduplication and near deduplication."""
+import html
 import re
 import unicodedata
 
@@ -9,7 +10,9 @@ from sklearn.neighbors import NearestNeighbors
 
 NEAR_DUP_THRESHOLD = 0.9
 
-_NUMERIC_ENTITY = re.compile(r"&?#(\d{2,3});")
+_NUMERIC_ENTITY = re.compile(r"&?#(x[0-9a-fA-F]+|\d{2,});")
+
+
 _NAMED_ENTITY = re.compile(r"&?\b(lt|gt|amp|quot|apos|nbsp|nsbp);")
 _HTML_TAG = re.compile(r"</?[a-zA-Z][^>\n]*>")
 _BACKSLASH = re.compile(r"\\+")
@@ -19,8 +22,7 @@ _NAMED = {"lt": "<", "gt": ">", "amp": "&", "quot": '"', "apos": "'",
 
 
 def _numeric_entity(match: re.Match) -> str:
-    code = int(match.group(1))
-    return chr(code) if 32 <= code <= 126 else match.group(0)
+    return html.unescape(f"&#{match.group(1)};")
 
 
 def clean_text(text: str) -> str:

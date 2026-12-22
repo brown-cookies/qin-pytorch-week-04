@@ -14,8 +14,7 @@ from src.main import main
 
 CFG = Config()
 
-N_POOL = 120_000
-N_TEST = 7_600
+N_TRAIN, N_TEST = 111_153, 7_559
 
 
 @pytest.fixture(scope="module")
@@ -44,7 +43,7 @@ def _texts(subset):
 
 def test_real_data_has_the_expected_shape(real_data):
     train, test = real_data
-    assert (len(train), len(test)) == (N_POOL, N_TEST)
+    assert (len(train), len(test)) == (N_TRAIN, N_TEST)
     assert sorted(train["label"].unique()) == list(range(len(CLASS_NAMES)))
 
 
@@ -52,7 +51,7 @@ def test_load_data_runs_check_frames(monkeypatch, real_data):
     """Clean data passes either way, so spy on the call itself."""
     calls = []
     monkeypatch.setattr(pipeline, "check_frames", lambda *a: calls.append(a))
-    load_data()
+    load_data("./datasets")
     assert len(calls) == 1
 
 
@@ -118,9 +117,9 @@ def test_split_command_is_repeatable_and_disjoint(tmp_path, real_data):
     assert len(val) == len(written["val"])
     assert train.isdisjoint(val)
 
-    assert train | val == set(range(N_POOL))
+    assert train | val == set(range(N_TRAIN))
     assert test == set(range(N_TEST))
-    assert len(written["train"]) + len(written["val"]) == N_POOL
+    assert len(written["train"]) + len(written["val"]) == N_TRAIN
     assert len(written["test"]) == N_TEST
 
 

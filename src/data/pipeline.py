@@ -16,7 +16,7 @@ from src.data.download import DATASET_DIRNAME, FILES, get_dataset_paths
 CLASS_NAMES = ["World", "Sports", "Business", "Sci/Tech"]
 COLUMNS = ["text", "label"]
 
-CACHE_VERSION = 1
+CACHE_VERSION = 3
 CACHE_PREFIX = "clean-"
 
 
@@ -91,10 +91,10 @@ def check_frames(train: pd.DataFrame, test: pd.DataFrame) -> None:
                 f"with every class present, found {found}"
             )
 
-        if df["text"].duplicated().any():
+        if df["text"].str.casefold().duplicated().any():
             raise ValueError(f"{name}: has duplicate texts")
 
-    if test["text"].isin(set(train["text"])).any():
+    if test["text"].str.casefold().isin(set(train["text"].str.casefold())).any():
         raise ValueError("some test texts also appear in train")
 
 
