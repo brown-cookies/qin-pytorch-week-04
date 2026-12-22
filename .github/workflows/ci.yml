@@ -15,17 +15,18 @@ jobs:
             - uses: actions/checkout@v7
             - uses: actions/setup-python@v7
               with:
-                  python-version: "3.12"
+                  python-version-file: .python-version
                   cache: pip
-            # - name: Install packages (CPU torch)
-            #   run: |
-            #       python -m pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
-            #       python -m pip install --no-deps -e .
-            # - name: Split Dataset
+            - name: Install packages (CPU torch)
+              run: |
+                  python -m pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+                  python -m pip install --no-deps -e .
+            - name: Tests
+              run: python -m pytest
+            # Turn these on as the pieces land:
+            # - name: Split dataset        (needs the data download from data prep)
             #   run: python -m src.main split --out split.json
-            # - name: Tests
-            #   run: python -m pytest
-            # - name: Smoke training run
+            # - name: Smoke training run   (needs a registered model)
             #   run: python -m src.main train --smoke --out runs/smoke
-            # - name: Evaluate released checkpoint
+            # - name: Evaluate released checkpoint (needs the release and pyproject [tool.reproduce])
             #   run: python -m scripts.ci

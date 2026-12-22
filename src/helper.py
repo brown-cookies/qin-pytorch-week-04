@@ -78,11 +78,8 @@ def _save_figure(fig, save_path: Path, *, dpi: int, show: bool) -> None:
 
 def print_numbers(metrics) -> None:
     """Print the metrics in a small readable box."""
-    print("\n" + "=" * 35)
-    print("         MODEL EVALUATION")
-    print("=" * 35)
+    print("MODEL EVALUATION")
     print(f"Accuracy:  {metrics['accuracy']:.4f}")
     print(f"Precision: {metrics['precision']:.4f}")
     print(f"Recall:    {metrics['recall']:.4f}")
     print(f"F1-Score:  {metrics['f1']:.4f}")
-    print("=" * 35)

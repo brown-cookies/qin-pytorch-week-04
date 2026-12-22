@@ -1,105 +1,108 @@
-"""Dataset tests (need network on first run) + split tests (offline)."""
 import numpy as np
+import pandas as pd
 import pytest
+from pandas.api.types import is_integer_dtype, is_string_dtype
 
-from src.helper import export_json
-from src.split import read_split, split_indices
+from src.data.clean import (
+    clean_text, deduplicate, drop_near_deduplicate, drop_train_test_overlap,
+)
+from src.data.pipeline import CLASS_NAMES, COLUMNS, check_frames
+from src.data.split import split_indices
 
-N_CLASSES = 101
-N_IMAGES = 8677
+N_TRAIN, N_TEST = 111_153, 7_559
 
-
-# ---- Real dataset (downloads Caltech-101) ----------------------------------
-
-def test_dataset_should_not_be_empty(caltech_datasets):
-    data_train, data_eval = caltech_datasets
-    assert len(data_train) > 0
-    assert len(data_eval) > 0
+OIL = "Oil prices surge as supply fears grip global markets"
+TEAM = "Champions clinch the title after dramatic overtime victory"
 
 
-def test_dataset_labels_contains_101_categories(caltech_datasets):
-    data_train, data_eval = caltech_datasets
-    assert len(data_train.categories) == N_CLASSES
-    assert len(data_eval.categories) == N_CLASSES
+def frame(*texts):
+    return pd.DataFrame({"text": list(texts), "label": [0] * len(texts)})
 
 
-def test_dataset_should_have_expected_images(caltech_datasets):
-    data_train, data_eval = caltech_datasets
-    assert len(data_train) == N_IMAGES
-    assert len(data_eval) == N_IMAGES
-    assert len(data_train.y) == N_IMAGES
-    assert len(data_eval.y) == N_IMAGES
+def good_frame(prefix):
+    return pd.DataFrame({"text": [f"{prefix}{i}" for i in range(4)],
+                         "label": [0, 1, 2, 3]})
 
 
-def test_train_and_eval_datasets_have_matching_order_and_labels(caltech_datasets):
-    # The split applies the SAME indices to both datasets, so they must agree.
-    data_train, data_eval = caltech_datasets
-    assert data_train.categories == data_eval.categories
-    np.testing.assert_array_equal(data_train.y, data_eval.y)
+@pytest.mark.parametrize("raw, expected", [
+    ("Newsday #146;s report", "Newsday \u2019s report"),
+    ("again #151; this time", "again \u2014 this time"),
+    ("BOSTON #x2014; If", "BOSTON \u2014 If"),
+    ("it#39;s", "it's"),
+    ("AT&amp;T", "AT&T"),
+    ("a <b>bold</b> move", "a bold move"),
+    ("back\\slash  and\n space ", "back slash and space"),
+])
+def test_clean_text_fixes_artifacts(raw, expected):
+    assert clean_text(raw) == expected
 
 
-def test_train_and_eval_transforms_return_expected_image_shape(caltech_datasets):
-    import torch
-    data_train, data_eval = caltech_datasets
-
-    for data in (data_train, data_eval):
-        image, _ = data[0]
-        assert isinstance(image, torch.Tensor)
-        assert image.shape == (3, 224, 224)
-        assert image.dtype == torch.float32
-        assert torch.isfinite(image).all()
+def test_clean_text_keeps_case_and_plain_numbers():
+    assert clean_text("The #1 Seed") == "The #1 Seed"
 
 
-# ---- Split logic (no network) ----------------------------------------------
-
-@pytest.fixture
-def labels():
-    # 5 classes with different sizes (imbalanced, like Caltech-101).
-    return np.repeat(np.arange(5), [40, 30, 20, 20, 10])
+def test_deduplicate_ignores_case_and_keeps_first():
+    out = deduplicate(frame(OIL, OIL.upper(), TEAM))
+    assert out["text"].tolist() == [OIL, TEAM]
 
 
-def _split(labels, seed=1):
-    return split_indices(labels=labels, val_split=0.15, test_split=0.15, seed=seed)
+def test_near_duplicate_keeps_first_of_group():
+    out = drop_near_deduplicate(frame(OIL, TEAM, OIL + " !"))
+    assert out["text"].tolist() == [OIL, TEAM]
 
 
-def test_split_covers_every_image_exactly_once(labels):
-    idx = _split(labels)
-    all_idx = np.concatenate([idx["train"], idx["val"], idx["test"]])
-    assert sorted(all_idx) == list(range(len(labels)))
+def test_train_rows_matching_test_are_dropped():
+    other = "Scientists discover distant planet orbiting young star"
+    out = drop_train_test_overlap(
+        frame(OIL.upper(), TEAM + " .", other), frame(OIL, TEAM))
+    assert out["text"].tolist() == [other]
 
 
-def test_split_is_stratified(labels):
-    idx = _split(labels)
-    for name, part in idx.items():
-        # every class must appear in every subset
-        assert set(labels[part]) == set(range(5)), name
+# ---- shapes, sizes, types (real data) ----
+
+def test_frames_shapes_and_dtypes(data):
+    for df, size in zip(data, (N_TRAIN, N_TEST)):
+        assert df.shape == (size, 2)
+        assert list(df.columns) == COLUMNS
+        assert is_string_dtype(df["text"])
+        assert is_integer_dtype(df["label"])
+        assert set(df["label"]) == set(range(len(CLASS_NAMES)))
+        assert df.notna().all().all()
 
 
-def test_split_is_deterministic_for_same_seed(labels):
-    a, b = _split(labels, seed=7), _split(labels, seed=7)
-    for key in a:
-        np.testing.assert_array_equal(a[key], b[key])
+def test_split_sizes_types_and_class_proportions(data):
+    train, test = data
+    idx = split_indices(data_train=train, data_test=test,
+                        val_split=0.15, seed=76)
+
+    assert all(is_integer_dtype(v) and v.ndim == 1 for v in idx.values())
+    assert len(idx["train"]) + len(idx["val"]) == len(train)
+    assert len(idx["val"]) == int(np.ceil(0.15 * len(train)))
+    assert len(idx["test"]) == len(test)
+
+    overall = train["label"].value_counts(normalize=True).sort_index()
+    val = train["label"].iloc[idx["val"]].value_counts(
+        normalize=True).sort_index()
+    np.testing.assert_allclose(val, overall, atol=0.001)
 
 
-def test_read_split_round_trip(tmp_path, labels):
-    idx = _split(labels)
-    export_json(tmp_path / "split.json", {k: v.tolist() for k, v in idx.items()})
-    loaded = read_split(tmp_path / "split.json", n_images=len(labels))
-    np.testing.assert_array_equal(loaded["test"], idx["test"])
+@pytest.mark.parametrize("fraction", [0.0, 1.0, -0.1, 1.5])
+def test_split_rejects_bad_fraction(fraction):
+    df = good_frame("a")
+    with pytest.raises(ValueError, match="val_split"):
+        split_indices(data_train=df, data_test=df,
+                      val_split=fraction, seed=0)
 
 
-def test_read_split_rejects_missing_file(tmp_path):
-    with pytest.raises(FileNotFoundError):
-        read_split(tmp_path / "nope.json", n_images=10)
-
-
-def test_read_split_rejects_overlap_and_out_of_range(tmp_path):
-    # image 0 appears twice, image 2 never appears
-    export_json(tmp_path / "dup.json", {"train": [0, 1], "val": [0], "test": [3]})
-    with pytest.raises(ValueError, match="exactly once"):
-        read_split(tmp_path / "dup.json", n_images=4)
-
-    # index 9 does not exist in a 4-image dataset
-    export_json(tmp_path / "range.json", {"train": [0, 1], "val": [2], "test": [9]})
-    with pytest.raises(ValueError):
-        read_split(tmp_path / "range.json", n_images=4)
+@pytest.mark.parametrize("column, value, message", [
+    ("text", None, "missing"),
+    ("text", "   ", "empty"),
+    ("label", 9, "labels"),
+    ("text", "TRAIN1", "duplicate"),
+    ("text", "TEST0", "also appear"),
+])
+def test_check_frames_rejects_bad_train(column, value, message):
+    train = good_frame("train")
+    train.loc[0, column] = value
+    with pytest.raises(ValueError, match=message):
+        check_frames(train, good_frame("test"))

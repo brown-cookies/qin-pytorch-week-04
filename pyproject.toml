@@ -8,19 +8,21 @@ dependencies = [
     "matplotlib==3.11.2",
     "numpy==2.5.4",
     "pandas==3.1.1",
-    "python-dotenv==1.2.4",
     "requests==2.34.2",
     "scikit-learn==1.9.1",
     "torch==2.15.0",
-    "torchvision==0.29.2",
 ]
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]
 build-backend = "uv_build"
 
+[tool.uv.build-backend]
+module-name = "src"
+module-root = ""
+
 [project.scripts]
-week-04 = "main"
+week-04 = "src.main:main"
 
 [project.optional-dependencies]
 dev = ["pytest==9.1.1"]
@@ -41,6 +43,7 @@ evaluate = [
 split = ["-m", "src.main", "split", "--out", "{split_out}"]
 checkpoint_path = "..."
 checkpoint_url = "..."
+checkpoint_sha256 = "..."
 metric_name = "..."
 metric_value = 0.00
 tolerance = 0.00
