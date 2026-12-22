@@ -9,9 +9,8 @@ from src.checkpoint import (
 )
 from src.config import get_config
 from src.data.pipeline import load_data
+from src.data.preprocessor import Preprocessor
 from src.data.split import split_indices, split_train_val_test
-from src.data.tokenizer import word_level_tokenizer
-from src.data.vocabulary import build_vocabulary
 from src.eval import evaluate_model
 from src.helper import (
     export_json, plot_confusion, plot_history, print_numbers
@@ -21,9 +20,11 @@ from src.model import DEFAULT_MODEL, build_model
 from src.train import build_optimizer, seed_everything, train_model
 
 
-def _fit(*, split, model_name, cfg, checkpoint_dir, vocabulary):
+def _fit(*, split, model_name, cfg, checkpoint_dir, preprocessor, resume_from):
     """Build everything for ONE model and train it."""
-    train_loader, val_loader, test_loader = build_loaders(split, cfg)
+    train_loader, val_loader, _ = build_loaders(
+        split, cfg, preprocessor
+    )
     model = build_model(
         model_name, split.n_classes,
     ).to(cfg.device)
@@ -33,8 +34,7 @@ def _fit(*, split, model_name, cfg, checkpoint_dir, vocabulary):
     meta = CheckpointMeta(
         model_name=model_name,
         class_names=split.class_names,
-        vocabulary=vocabulary.to_dict(),
-        min_freq=cfg.min_freq
+        preprocessor=preprocessor.to_dict()
     )
 
     history = train_model(
@@ -53,40 +53,40 @@ def command_run(*, seeds=(1,), model_name=DEFAULT_MODEL, lr=None,
     data = load_data(cfg.dataset_root)
     split = split_train_val_test(data=data, split_path=cfg.split_path)
 
-    vocabulary = build_vocabulary(
-        texts=(text for text, _ in split.train),
-        tokenizer=word_level_tokenizer,
-        min_freq=cfg.min_freq
-    )
+    # Build text vocabulary only on train set, never on val and test set
+    texts = (text for text, _ in split.train)
+    preprocessor = Preprocessor(
+        cfg.min_freq, cfg.max_length
+    ).build_vocabulary(texts)
 
-    # for seed in seeds:
-    #     print(f"\nRUN SEED {seed}")
+    for seed in seeds:
+        print(f"\nRUN SEED {seed}")
 
-    #     seed_everything(seed)
-    #     run_cfg = replace(cfg, seed=seed)
+        seed_everything(seed)
+        run_cfg = replace(cfg, seed=seed)
 
-    #     checkpoint_dir = Path("runs") / model_name / f"seed-{seed}"
-    #     figure_dir = Path(cfg.figures_path) / model_name / f"seed-{seed}"
+        checkpoint_dir = Path("runs") / model_name / f"seed-{seed}"
+        figure_dir = Path(cfg.figures_path) / model_name / f"seed-{seed}"
 
-    #     model, history, val_loader = _fit(
-    #         split=split, model_name=model_name, cfg=run_cfg,
-    #         checkpoint_dir=checkpoint_dir, vocabulary=vocabulary
-    #         resume_from=resume_from
-    #     )
+        model, history, val_loader = _fit(
+            split=split, model_name=model_name, cfg=run_cfg,
+            checkpoint_dir=checkpoint_dir, preprocessor=preprocessor,
+            resume_from=resume_from
+        )
 
-    #     load_checkpoint(path=checkpoint_dir / "best_run.pt", model=model)
+        load_checkpoint(path=checkpoint_dir / "best_run.pt", model=model)
 
-    #     metrics = evaluate_model(
-    #         model=model, loader=val_loader,
-    #         n_classes=split.n_classes, device=cfg.device,
-    #     )
+        metrics = evaluate_model(
+            model=model, loader=val_loader,
+            n_classes=split.n_classes, device=cfg.device,
+        )
 
-    #     plot_history(history=history, fig_path=figure_dir, show=False)
-    #     plot_confusion(
-    #         confusion=metrics["confusion"], class_names=split.class_names,
-    #         fig_path=figure_dir, show=False,
-    #     )
-    #     print_numbers(metrics)
+        plot_history(history=history, fig_path=figure_dir, show=False)
+        plot_confusion(
+            confusion=metrics["confusion"], class_names=split.class_names,
+            fig_path=figure_dir, show=False,
+        )
+        print_numbers(metrics)
 
 
 def command_split(out):
@@ -115,17 +115,18 @@ def command_train(out, model_name=DEFAULT_MODEL, is_smoke=False, lr=None,
     )
     data = load_data(cfg.dataset_root)
     split = split_train_val_test(data=data, split_path=cfg.split_path)
-    vocabulary = build_vocabulary(
-        texts=(text for text, _ in split.train),
-        tokenizer=word_level_tokenizer,
-        min_freq=cfg.min_freq
-    )
+
+    # Build text vocabulary only on train set, never on val and test set
+    texts = (text for text, _ in split.train)
+    preprocessor = Preprocessor(
+        cfg.min_freq, cfg.max_length
+    ).build_vocabulary(texts)
 
     seed_everything(cfg.seed)
 
     _fit(
         split=split, model_name=model_name, cfg=cfg,
-        checkpoint_dir=out, vocabulary=vocabulary,
+        checkpoint_dir=out, preprocessor=preprocessor,
         resume_from=resume_from
     )
 

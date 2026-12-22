@@ -34,12 +34,12 @@ Near-copies (TF-IDF cosine >= 0.9, text cleaned, case ignored) can let a model
 | raw train | 120,000 |
 | raw test | 7,600 |
 | train rows removed: exact copy of a test text | 13 |
-| train rows removed: near-copy of a test text | 1,150 |
+| train rows removed: near-copy of a test text | 1,155 |
 | train rows removed: exact duplicate of a train row | 172 |
-| train rows removed: near-duplicate of a train row | 7,483 |
+| train rows removed: near-duplicate of a train row | 7,507 |
 | test rows removed: exact duplicate | 0 |
 | test rows removed: near-duplicate | 41 |
-| final train | 111,182 |
+| final train | 111,153 |
 | final test | 7,559 |
 
 Limits: paraphrases are not detected. The test set was deduplicated, so scores
