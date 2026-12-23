@@ -4,6 +4,9 @@ from pathlib import Path
 import numpy as np
 import torch
 
+import src.models.bag
+import src.models.linear
+import src.models.transformer
 from src.checkpoint import (
     CheckpointMeta, load_checkpoint, meta_from_checkpoint, read_checkpoint,
 )
@@ -146,6 +149,7 @@ def command_evaluate(checkpoint, metrics_out, split_set="val", workers=None):
 
     model = build_model(meta.model_name, meta.n_classes)
     model.load_state_dict(ckpt["model"])
+    preprocessor = Preprocessor.from_dict(meta.preprocessor)
     model.to(cfg.device)
 
     if split.class_names != meta.class_names:
@@ -155,6 +159,7 @@ def command_evaluate(checkpoint, metrics_out, split_set="val", workers=None):
         split.val if split_set == "val" else split.test,
         batch_size=cfg.batch_size,
         num_workers=cfg.num_workers, shuffle=False,
+        preprocessor=preprocessor
     )
     metrics = evaluate_model(
         model=model, loader=loader,
