@@ -6,30 +6,17 @@ from src.data.vocabulary import (
     Vocabulary, build_vocabulary
 )
 
-TEXTS = [
-    "Oil prices rise as supply fears grow",
-    "Oil prices fall as demand fears grow",
-    "STOCKS rise as oil prices fall",
-    "Team wins the championship after overtime",
-    "Team loses the final after overtime",
-    "New chip makes phones faster",
-    "New chip makes laptops faster",
-    "Stocks fall as demand grows",
-    "Parliament passes the budget",
-    "Scientists discover new planet",
-]
-
 
 def tokenizer(text: str):
     return text.split()
 
 
 @pytest.fixture
-def vocab():
-    return build_vocabulary(TEXTS, tokenizer, min_freq=1)
+def vocab(texts):
+    return build_vocabulary(texts, tokenizer, min_freq=1)
 
 
-def test_roundtrip_through_real_file(vocab, tmp_path):
+def test_roundtrip_through_real_file(vocab, texts, tmp_path):
     path = tmp_path / "vocab.pt"
     torch.save({"vocab": vocab.to_dict()}, path)
     loaded = torch.load(path, weights_only=True)
@@ -41,7 +28,7 @@ def test_roundtrip_through_real_file(vocab, tmp_path):
         token = vocab.id_to_token(idx)
         assert rebuilt.token_to_id(token) == vocab.token_to_id(token)
 
-    sentence = TEXTS[1].split()
+    sentence = texts[1].split()
     assert rebuilt.encode_tokens(sentence) == vocab.encode_tokens(sentence)
 
     unknown = ["the", "not_existing_word", "IN_the_TEXT"]
@@ -101,6 +88,6 @@ def test_build_vocabulary_min_freq_filters():
     assert v.token_to_id("gamma") == UNK_ID
 
 
-def test_build_vocabulary_should_rejects_bad_min_freq():
+def test_build_vocabulary_should_rejects_bad_min_freq(texts):
     with pytest.raises(ValueError, match="min_freq"):
-        build_vocabulary(TEXTS, tokenizer, min_freq=0)
+        build_vocabulary(texts, tokenizer, min_freq=0)
