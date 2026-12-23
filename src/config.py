@@ -12,7 +12,7 @@ class Config:
     seed: int = 42
     test_size_split: float = 0.15
     val_size_split: float = 0.15
-    batch_size: int = 128
+    batch_size: int = 512
     epochs: int = 30
     lr: float = 0.01
     weight_decay: float = 0.01
@@ -23,6 +23,7 @@ class Config:
     figures_path: str = "figures"
 
     min_freq: int = 2
+    max_length: int = 100
 
 
 def get_config(*,

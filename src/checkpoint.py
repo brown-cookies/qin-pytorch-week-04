@@ -9,8 +9,7 @@ class CheckpointMeta:
     """Everything `evaluate` needs besides the weights."""
     model_name: str
     class_names: list[str]
-    vocabulary: dict[str, any]
-    min_freq: int
+    preprocessor: dict[str, any]
 
     @property
     def n_classes(self) -> int:

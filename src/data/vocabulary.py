@@ -52,7 +52,7 @@ class Vocabulary:
 def build_vocabulary(texts, tokenizer, min_freq):
     if min_freq < 1:
         raise ValueError(
-            f"min_freq should be equal or greater than 1: {min_freq}")
+            f"min_freq should be equal or greater than 2: {min_freq}")
 
     counts = Counter()
 

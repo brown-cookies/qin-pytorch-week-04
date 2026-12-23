@@ -107,7 +107,7 @@ def train_model(*,
     if checkpoint_dir is not None and meta is None:
         raise ValueError("meta is required when checkpoint_dir is set")
 
-    if resume and checkpoint_dir is None:
+    if checkpoint_dir is None:
         raise ValueError(
             "resume needs checkpoint_dir (it reads last_run.pt there)")
 
