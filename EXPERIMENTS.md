@@ -69,3 +69,48 @@ Every model below has to beat this. It always predicts the most common training 
 | 3 | 0.9171 | 0.9164 | 0.9163 | 0.9163 |
 | **Mean** | **0.9163** | **0.9159** | **0.9155** | **0.9155** |
 | **Std** | 0.0008 | 0.0007 | 0.0008 | 0.0008 |
+
+## Diagnosis 1: linear and bag models overfit
+
+**Symptom**
+
+Training loss kept falling while validation loss rose, and validation F1 at the
+last epoch (30) was well below the best epoch.
+
+| Model | Seed | Best F1 | Last F1 | Drop |
+|---|---|---|---|---|
+| Linear | 1 | 0.9179 | 0.8848 | 0.0331 |
+| Linear | 2 | 0.9187 | 0.8837 | 0.0350 |
+| Linear | 3 | 0.9185 | 0.8826 | 0.0359 |
+| Bag | 1 | 0.9147 | 0.8728 | 0.0419 |
+| Bag | 2 | 0.9155 | 0.8721 | 0.0434 |
+| Bag | 3 | 0.9163 | 0.8721 | 0.0442 |
+
+**Suspected area:** training hyperparameters.
+
+**Hypothesis:** lr=0.001 over 30 epochs trains far past the point where the
+models stop generalizing.
+
+### Trial 1: lr=0.001, 10 epochs
+
+**Change:** learning rate 0.01 → 0.001 and epochs 30 → 10. Both were changed
+together, so their effects cannot be separated.
+
+| Model | Seed | Best F1 | Best epoch | Last F1 | Drop |
+|---|---|---|---|---|---|
+| Linear | 1 | 0.9190 | 10 | 0.9190 | 0.0000 |
+| Linear | 2 | 0.9193 | 10 | 0.9193 | 0.0000 |
+| Linear | 3 | 0.9187 | 9 | 0.9185 | 0.0002 |
+| Bag | 1 | 0.9133 | 10 | 0.9133 | 0.0000 |
+| Bag | 2 | 0.9161 | 10 | 0.9161 | 0.0000 |
+| Bag | 3 | 0.9153 | 9 | 0.9151 | 0.0002 |
+
+**Result**
+- Validation loss fell at every epoch in all six runs.
+- The late-epoch drop in F1 is gone.
+- Mean best F1 barely changed
+- Linear stayed ahead of bag by 0.0041.
+
+**Decision:** keep lr=0.001 and 10 epochs. This fixes the overfitting but does
+not improve the best score. Validation loss was still falling at epoch 10, so a
+little more training might help.
