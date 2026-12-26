@@ -1,5 +1,6 @@
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 
 import torch
 
@@ -9,7 +10,7 @@ class CheckpointMeta:
     """Everything `evaluate` needs besides the weights."""
     model_name: str
     class_names: list[str]
-    preprocessor: dict[str, any]
+    preprocessor: dict[str, Any]
 
     @property
     def n_classes(self) -> int:

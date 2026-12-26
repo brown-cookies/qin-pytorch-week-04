@@ -1,27 +1,32 @@
 from dataclasses import replace
 from pathlib import Path
 
-import numpy as np
 import torch
 
 import src.models.bag
 import src.models.linear
 import src.models.transformer
+from src.baseline import most_frequent_baseline
 from src.checkpoint import (
-    CheckpointMeta, load_checkpoint, meta_from_checkpoint, read_checkpoint,
+    CheckpointMeta,
+    load_checkpoint,
+    meta_from_checkpoint,
+    read_checkpoint,
 )
 from src.config import get_config
 from src.data.pipeline import load_data
 from src.data.preprocessor import Preprocessor
 from src.data.split import split_indices, split_train_val_test
 from src.eval import evaluate_model
-from src.helper import (
-    export_json, plot_confusion, plot_history, print_numbers
-)
+from src.helper import export_json, plot_confusion, plot_history, print_numbers
 from src.loader import build_loaders, make_loader
 from src.model import DEFAULT_MODEL, build_model
 from src.train import build_optimizer, seed_everything, train_model
 
+
+def _get_baseline(split):
+    metrics = most_frequent_baseline(split)
+    print_numbers(metrics)
 
 def _fit(*, split, model_name, cfg, checkpoint_dir, preprocessor, resume_from):
     """Build everything for ONE model and train it."""
@@ -62,34 +67,37 @@ def command_run(*, seeds=(1,), model_name=DEFAULT_MODEL, lr=None,
         cfg.min_freq, cfg.max_length
     ).build_vocabulary(texts)
 
-    for seed in seeds:
-        print(f"\nRUN SEED {seed}")
+    print("\nTrivial Baseline (Most-frequent class)")
+    _get_baseline(split)
 
-        seed_everything(seed)
-        run_cfg = replace(cfg, seed=seed)
+    # for seed in seeds:
+    #     print(f"\nRUN SEED {seed}")
 
-        checkpoint_dir = Path("runs") / model_name / f"seed-{seed}"
-        figure_dir = Path(cfg.figures_path) / model_name / f"seed-{seed}"
+    #     seed_everything(seed)
+    #     run_cfg = replace(cfg, seed=seed)
 
-        model, history, val_loader = _fit(
-            split=split, model_name=model_name, cfg=run_cfg,
-            checkpoint_dir=checkpoint_dir, preprocessor=preprocessor,
-            resume_from=resume_from
-        )
+    #     checkpoint_dir = Path("runs") / model_name / f"seed-{seed}"
+    #     figure_dir = Path(cfg.figures_path) / model_name / f"seed-{seed}"
 
-        load_checkpoint(path=checkpoint_dir / "best_run.pt", model=model)
+    #     model, history, val_loader = _fit(
+    #         split=split, model_name=model_name, cfg=run_cfg,
+    #         checkpoint_dir=checkpoint_dir, preprocessor=preprocessor,
+    #         resume_from=resume_from
+    #     )
 
-        metrics = evaluate_model(
-            model=model, loader=val_loader,
-            n_classes=split.n_classes, device=cfg.device,
-        )
+    #     load_checkpoint(path=checkpoint_dir / "best_run.pt", model=model)
 
-        plot_history(history=history, fig_path=figure_dir, show=False)
-        plot_confusion(
-            confusion=metrics["confusion"], class_names=split.class_names,
-            fig_path=figure_dir, show=False,
-        )
-        print_numbers(metrics)
+    #     metrics = evaluate_model(
+    #         model=model, loader=val_loader,
+    #         n_classes=split.n_classes, device=cfg.device,
+    #     )
+
+    #     plot_history(history=history, fig_path=figure_dir, show=False)
+    #     plot_confusion(
+    #         confusion=metrics["confusion"], class_names=split.class_names,
+    #         fig_path=figure_dir, show=False,
+    #     )
+    #     print_numbers(metrics)
 
 
 def command_split(out):

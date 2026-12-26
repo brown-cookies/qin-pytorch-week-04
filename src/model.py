@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-import torch.nn as nn
+from torch import nn
 
 MODELS: dict[str, Callable[..., nn.Module]] = {}
 
