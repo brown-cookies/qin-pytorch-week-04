@@ -1,27 +1,32 @@
 from dataclasses import replace
 from pathlib import Path
 
-import numpy as np
 import torch
 
 import src.models.bag
 import src.models.linear
 import src.models.transformer
+from src.baseline import most_frequent_baseline
 from src.checkpoint import (
-    CheckpointMeta, load_checkpoint, meta_from_checkpoint, read_checkpoint,
+    CheckpointMeta,
+    load_checkpoint,
+    meta_from_checkpoint,
+    read_checkpoint,
 )
 from src.config import get_config
 from src.data.pipeline import load_data
 from src.data.preprocessor import Preprocessor
 from src.data.split import split_indices, split_train_val_test
 from src.eval import evaluate_model
-from src.helper import (
-    export_json, plot_confusion, plot_history, print_numbers
-)
+from src.helper import export_json, plot_confusion, plot_history, print_numbers
 from src.loader import build_loaders, make_loader
 from src.model import DEFAULT_MODEL, build_model
 from src.train import build_optimizer, seed_everything, train_model
 
+
+def _get_baseline(split):
+    metrics = most_frequent_baseline(split)
+    print_numbers(metrics)
 
 def _fit(*, split, model_name, cfg, checkpoint_dir, preprocessor, resume_from):
     """Build everything for ONE model and train it."""
@@ -29,7 +34,7 @@ def _fit(*, split, model_name, cfg, checkpoint_dir, preprocessor, resume_from):
         split, cfg, preprocessor
     )
     model = build_model(
-        model_name, split.n_classes,
+        name=model_name, n_classes=split.n_classes, preprocessor=preprocessor
     ).to(cfg.device)
     optimizer = build_optimizer(model, cfg)
     criterion = torch.nn.CrossEntropyLoss()
@@ -44,13 +49,13 @@ def _fit(*, split, model_name, cfg, checkpoint_dir, preprocessor, resume_from):
         model=model, train_loader=train_loader, val_loader=val_loader,
         optimizer=optimizer, criterion=criterion, cfg=cfg,
         n_classes=split.n_classes, checkpoint_dir=checkpoint_dir, meta=meta,
+        resume_from=resume_from
     )
 
     return model, history, val_loader
 
 
-def command_run(*, seeds=(1,), model_name=DEFAULT_MODEL, lr=None,
-                epochs=None, batch=None, workers=None, resume_from=None):
+def command_run(*, seeds=(1,), model_name=DEFAULT_MODEL, lr=None, epochs=None, batch=None, workers=None, resume_from=None):
     """Train + validate the model once per seed."""
     cfg = get_config(lr=lr, epochs=epochs, batch=batch, workers=workers)
     data = load_data(cfg.dataset_root)
@@ -61,6 +66,9 @@ def command_run(*, seeds=(1,), model_name=DEFAULT_MODEL, lr=None,
     preprocessor = Preprocessor(
         cfg.min_freq, cfg.max_length
     ).build_vocabulary(texts)
+
+    print("\nTrivial Baseline (Most-frequent class)")
+    _get_baseline(split)
 
     for seed in seeds:
         print(f"\nRUN SEED {seed}")
@@ -146,10 +154,9 @@ def command_evaluate(checkpoint, metrics_out, split_set="val", workers=None):
     split = split_train_val_test(data=data, split_path=cfg.split_path)
     ckpt = read_checkpoint(checkpoint)
     meta = meta_from_checkpoint(ckpt)
-
-    model = build_model(meta.model_name, meta.n_classes)
-    model.load_state_dict(ckpt["model"])
     preprocessor = Preprocessor.from_dict(meta.preprocessor)
+    model = build_model(meta.model_name, meta.n_classes, preprocessor)
+    model.load_state_dict(ckpt["model"])
     model.to(cfg.device)
 
     if split.class_names != meta.class_names:

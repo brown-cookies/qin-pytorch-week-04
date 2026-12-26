@@ -1,14 +1,15 @@
 import math
 import random
 import time
-from pathlib import Path
 
 import numpy as np
 import torch
 
 from src.checkpoint import (
-    load_checkpoint, meta_from_checkpoint,
-    read_checkpoint, save_checkpoint
+    CheckpointMeta,
+    load_checkpoint,
+    meta_from_checkpoint,
+    save_checkpoint,
 )
 from src.config import Config
 from src.eval import compute_metrics
@@ -93,23 +94,18 @@ def _train_one_epoch(*, model, train_loader, optimizer, criterion, device):
     return total_loss / total_n
 
 
-def train_model(*,
-                model, train_loader, val_loader, optimizer, criterion,
-                cfg: Config, n_classes: int, checkpoint_dir=None, meta=None,
-                resume_from=None
-                ):
+def train_model(*, model, train_loader, val_loader, optimizer, criterion, cfg: Config, n_classes: int, checkpoint_dir=None, meta: CheckpointMeta | None=None, resume_from=None):
     """Train for cfg.epochs and return the history."""
     if cfg.select_by not in SELECT_MODES:
-        raise ValueError(
-            f"select_by must be one of {sorted(SELECT_MODES)}, got {cfg.select_by!r}"
-        )
+            raise ValueError(
+                f"select_by must be one of {sorted(SELECT_MODES)}, got {cfg.select_by!r}"
+            )
 
     if checkpoint_dir is not None and meta is None:
         raise ValueError("meta is required when checkpoint_dir is set")
 
-    if checkpoint_dir is None:
-        raise ValueError(
-            "resume needs checkpoint_dir (it reads last_run.pt there)")
+    if resume_from is not None and checkpoint_dir is None:
+        raise ValueError("resume needs checkpoint_dir to save the new run")
 
     device = cfg.device
     mode = SELECT_MODES[cfg.select_by]
@@ -125,13 +121,17 @@ def train_model(*,
     start_epoch = 0
 
     if resume_from is not None:
-        ckpt = read_checkpoint(path=resume_from)
-        meta = meta_from_checkpoint(ckpt)
+        ckpt = load_checkpoint(
+            path=resume_from, model=model, optimizer=optimizer
+        )
+        meta: CheckpointMeta = meta_from_checkpoint(ckpt)
+
         if ckpt["select_by"] != cfg.select_by:
             raise ValueError(
                 f"checkpoint selects by {ckpt['select_by']!r}, "
                 f"this run by {cfg.select_by!r}"
             )
+
         history = ckpt["history"]
         best_score = ckpt["best_score"]
         torch.set_rng_state(ckpt["rng_state"])
