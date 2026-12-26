@@ -34,7 +34,7 @@ def _fit(*, split, model_name, cfg, checkpoint_dir, preprocessor, resume_from):
         split, cfg, preprocessor
     )
     model = build_model(
-        model_name, split.n_classes,
+        name=model_name, n_classes=split.n_classes, preprocessor=preprocessor
     ).to(cfg.device)
     optimizer = build_optimizer(model, cfg)
     criterion = torch.nn.CrossEntropyLoss()
@@ -49,13 +49,13 @@ def _fit(*, split, model_name, cfg, checkpoint_dir, preprocessor, resume_from):
         model=model, train_loader=train_loader, val_loader=val_loader,
         optimizer=optimizer, criterion=criterion, cfg=cfg,
         n_classes=split.n_classes, checkpoint_dir=checkpoint_dir, meta=meta,
+        resume_from=resume_from
     )
 
     return model, history, val_loader
 
 
-def command_run(*, seeds=(1,), model_name=DEFAULT_MODEL, lr=None,
-                epochs=None, batch=None, workers=None, resume_from=None):
+def command_run(*, seeds=(1,), model_name=DEFAULT_MODEL, lr=None, epochs=None, batch=None, workers=None, resume_from=None):
     """Train + validate the model once per seed."""
     cfg = get_config(lr=lr, epochs=epochs, batch=batch, workers=workers)
     data = load_data(cfg.dataset_root)
@@ -70,34 +70,34 @@ def command_run(*, seeds=(1,), model_name=DEFAULT_MODEL, lr=None,
     print("\nTrivial Baseline (Most-frequent class)")
     _get_baseline(split)
 
-    # for seed in seeds:
-    #     print(f"\nRUN SEED {seed}")
+    for seed in seeds:
+        print(f"\nRUN SEED {seed}")
 
-    #     seed_everything(seed)
-    #     run_cfg = replace(cfg, seed=seed)
+        seed_everything(seed)
+        run_cfg = replace(cfg, seed=seed)
 
-    #     checkpoint_dir = Path("runs") / model_name / f"seed-{seed}"
-    #     figure_dir = Path(cfg.figures_path) / model_name / f"seed-{seed}"
+        checkpoint_dir = Path("runs") / model_name / f"seed-{seed}"
+        figure_dir = Path(cfg.figures_path) / model_name / f"seed-{seed}"
 
-    #     model, history, val_loader = _fit(
-    #         split=split, model_name=model_name, cfg=run_cfg,
-    #         checkpoint_dir=checkpoint_dir, preprocessor=preprocessor,
-    #         resume_from=resume_from
-    #     )
+        model, history, val_loader = _fit(
+            split=split, model_name=model_name, cfg=run_cfg,
+            checkpoint_dir=checkpoint_dir, preprocessor=preprocessor,
+            resume_from=resume_from
+        )
 
-    #     load_checkpoint(path=checkpoint_dir / "best_run.pt", model=model)
+        load_checkpoint(path=checkpoint_dir / "best_run.pt", model=model)
 
-    #     metrics = evaluate_model(
-    #         model=model, loader=val_loader,
-    #         n_classes=split.n_classes, device=cfg.device,
-    #     )
+        metrics = evaluate_model(
+            model=model, loader=val_loader,
+            n_classes=split.n_classes, device=cfg.device,
+        )
 
-    #     plot_history(history=history, fig_path=figure_dir, show=False)
-    #     plot_confusion(
-    #         confusion=metrics["confusion"], class_names=split.class_names,
-    #         fig_path=figure_dir, show=False,
-    #     )
-    #     print_numbers(metrics)
+        plot_history(history=history, fig_path=figure_dir, show=False)
+        plot_confusion(
+            confusion=metrics["confusion"], class_names=split.class_names,
+            fig_path=figure_dir, show=False,
+        )
+        print_numbers(metrics)
 
 
 def command_split(out):
@@ -154,10 +154,9 @@ def command_evaluate(checkpoint, metrics_out, split_set="val", workers=None):
     split = split_train_val_test(data=data, split_path=cfg.split_path)
     ckpt = read_checkpoint(checkpoint)
     meta = meta_from_checkpoint(ckpt)
-
-    model = build_model(meta.model_name, meta.n_classes)
-    model.load_state_dict(ckpt["model"])
     preprocessor = Preprocessor.from_dict(meta.preprocessor)
+    model = build_model(meta.model_name, meta.n_classes, preprocessor)
+    model.load_state_dict(ckpt["model"])
     model.to(cfg.device)
 
     if split.class_names != meta.class_names:
