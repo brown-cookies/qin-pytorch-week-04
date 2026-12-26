@@ -22,7 +22,7 @@ jobs:
               run: uv run --no-sync python -m pytest
             - name: Split dataset
               run: uv run --no-sync python -m src.main split --out split.json
-            # - name: Smoke training run
-            #   run: uv run --no-sync python -m src.main train --smoke --out runs/smoke --model linear
+            - name: Smoke training run
+              run: uv run --no-sync python -m src.main train --smoke --out runs/smoke --model linear
             # - name: Evaluate released checkpoint (needs the release and pyproject [tool.reproduce])
             #   run: uv run --no-sync python -m scripts.ci
