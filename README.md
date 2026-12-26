@@ -118,6 +118,13 @@ history and epoch. `--out` is where the new checkpoints are saved.
 uv run python -m src.main train --model linear --resume runs/linear/seed-1/last_run.pt --out runs/linear/seed-1
 ```
 
+## Run Logs
+
+Every run is recorded in [EXPERIMENTS.md](EXPERIMENTS.md). It lists the training
+config and the trivial baseline, then one entry per run: what changed, why, what
+happened, and the validation scores for seeds 1, 2 and 3. The diagnosis entries
+record each problem I found, the change I tested and what I decided.
+
 ## Validation Results across three seeds
 
 ## Released Checkpoint: Test Result
@@ -125,8 +132,6 @@ uv run python -m src.main train --model linear --resume runs/linear/seed-1/last_
 ## Model Cost
 
 ## Error Analysis
-
-## Diagnosis
 
 ## Leakage Audit
 

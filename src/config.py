@@ -13,8 +13,8 @@ class Config:
     test_size_split: float = 0.15
     val_size_split: float = 0.15
     batch_size: int = 512
-    epochs: int = 30
-    lr: float = 0.01
+    epochs: int = 10
+    lr: float = 0.001
     weight_decay: float = 0.01
     num_workers: int = 4
     select_by: Literal["val_loss", "val_acc", "val_f1"] = "val_f1"
