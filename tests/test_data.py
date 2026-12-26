@@ -58,8 +58,6 @@ def test_train_rows_matching_test_are_dropped():
     assert out["text"].tolist() == [other]
 
 
-# ---- shapes, sizes, types (real data) ----
-
 def test_frames_shapes_and_dtypes(data):
     for df, size in zip(data, (N_TRAIN, N_TEST)):
         assert df.shape == (size, 2)
