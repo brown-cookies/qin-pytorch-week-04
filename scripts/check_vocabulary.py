@@ -20,17 +20,10 @@ import numpy as np
 
 from src.data.pipeline import load_data
 from src.data.split import split_train_val_test
+from src.data.tokenizer import word_level_tokenizer
 
 
 _TOKEN_PATTERN = re.compile(r"\b\w+(?:'\w+)?\b|[^\w\s]")
-
-
-def word_level_tokenizer(text: str) -> list[str]:
-    """Tokenize text using the project's current word-level rules."""
-    if not isinstance(text, str):
-        raise TypeError(f"expected text to be str, got {type(text).__name__}")
-
-    return _TOKEN_PATTERN.findall(text.lower().strip())
 
 
 def tokenize_subset(dataset: Iterable) -> tuple[Counter, list[int], int]:
@@ -283,8 +276,6 @@ def main() -> None:
     )
 
     print("\nDone. No vocabulary was saved or fitted to validation/test data.")
-    print("The tokenizer in this script mirrors the current implementation. Keep it in sync with your tokenizer module.")
-
 
 if __name__ == "__main__":
     main()

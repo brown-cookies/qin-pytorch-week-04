@@ -1,5 +1,5 @@
 from src.data.tokenizer import word_level_tokenizer
-from src.data.vocabulary import PAD_ID, Vocabulary, build_vocabulary
+from src.data.vocabulary import Vocabulary, build_vocabulary
 
 
 class Preprocessor:

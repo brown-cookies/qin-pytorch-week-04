@@ -6,12 +6,116 @@
 
 ## Problem
 
+A team receives short pieces of text all day: questions, requests, headlines. Each one has to go to the right
+place. Someone has proposed a model that "understands language", and the team wants to know three things before
+committing:
+
+1. Does the model actually use word order, or does it just count words?
+2. Is that worth what it costs over something simple?
+3. Which texts will it get wrong?
+
+To answer, I build a linear model on word counts, a bag-of-embeddings model that ignores word order, and a small
+transformer encoder with attention I write myself. All three are trained from scratch and compared with a
+trivial baseline on the same split, with their costs, and one is recommended.
+
+Text brings a catch: texts have different lengths, so batches are padded, and the vocabulary is learned from
+data. A model that reads the padding, or a vocabulary that sees the test texts, still runs and still gives a
+number, just a misleading one. So this project also tests that padding is ignored, and fits the vocabulary on
+the training texts only.
+
 ## Dataset
+
+[AG News](https://arxiv.org/abs/1509.01626): short news stories (headline and description) in 4 topics.
+
+**Task:** which section does this story belong in? A news site or aggregator could use this to route incoming
+stories to the right desk.
+
+| Class ID | Topic |
+|---:|---|
+| 0 | World |
+| 1 | Sports |
+| 2 | Business |
+| 3 | Sci/Tech |
+
+**Source:** [`fancyzhx/ag_news`](https://huggingface.co/datasets/fancyzhx/ag_news) on Hugging Face, pinned to
+revision `eb185aa`. It is downloaded on first use and verified with SHA-256.
+
+**Licence:** AG News has no formal licence. It is provided for research and other non-commercial use, so this
+repository does not redistribute it. See [ATTRIBUTION.md](ATTRIBUTION.md).
+
+### Splits
+
+| Split | Rows | Where it comes from |
+|---|---:|---|
+| Train | ~94,480 | 85% of the cleaned official train split |
+| Validation | ~16,673 | 15% of the cleaned official train split, stratified by class |
+| Test | 7,559 | cleaned official test split |
+
+The raw data has 120,000 train and 7,600 test rows. Exact copies and near-copies were removed before
+splitting (see [Leakage Audit](#leakage-audit)).
 
 ## Reproducibility
 
-```bash
+### Quick Setup
 
+Needs [uv](https://docs.astral.sh/uv/). uv reads `.python-version` (Python 3.14) and installs it if needed.
+Everything runs on CPU, and a GPU is used automatically if one is available.
+
+```bash
+git clone https://github.com/brown-cookies/qin-pytorch-week-04.git
+cd qin-pytorch-week-04
+```
+
+**Installing dependencies** (same on Windows, Linux and macOS)
+
+```bash
+uv sync --locked --extra dev
+```
+
+**Running the tests**
+
+```bash
+uv run --extra dev python -m pytest
+```
+
+AG News is downloaded from Hugging Face on first use, and each file is checked against its SHA-256 digest.
+
+### Re-running
+
+1. **Split.** Makes a validation set from the official train split, stratified by class, and keeps the official
+test split for testing. It uses `split_seed` and `val_size_split` from `src/config.py`, so two runs give the
+same indices. It writes them to `split.json`, which training and evaluation read.
+
+```bash
+uv run python -m src.main split --out split.json
+```
+
+2. **Smoke training run.** 1 epoch, batch size 46. It only checks that the training code runs.
+
+```bash
+uv run python -m src.main train --model linear --smoke --out runs/smoke
+```
+
+3. **Full training and validation scores.** Pick a model with `--model` (`linear`, `bag` or `transformer`).
+`--seed 1,2,3` runs those three seeds. The trivial baseline is printed first. Each run writes
+`runs/<model>/seed-<seed>/best_run.pt` (best validation F1) and `last_run.pt`, then prints validation metrics.
+
+```bash
+uv run python -m src.main run --model linear --seed 1,2,3
+```
+
+4. **Evaluate a checkpoint.** The model name, vocabulary and class names are read from the checkpoint itself.
+Use `--set val` (default) or `--set test`.
+
+```bash
+uv run python -m src.main evaluate --checkpoint runs/linear/seed-1/best_run.pt --metrics-out metrics.json
+```
+
+5. **Resume training.** `--resume` takes the path of a checkpoint and restores the weights, optimizer state,
+history and epoch. `--out` is where the new checkpoints are saved.
+
+```bash
+uv run python -m src.main train --model linear --resume runs/linear/seed-1/last_run.pt --out runs/linear/seed-1
 ```
 
 ## Validation Results across three seeds
@@ -45,8 +149,95 @@ Near-copies (TF-IDF cosine >= 0.9, text cleaned, case ignored) can let a model
 Limits: paraphrases are not detected. The test set was deduplicated, so scores
 are not directly comparable to published results.
 
-Reproduce: `python -m scripts.audit_leakage`
+**Reproduce**
+
+```bash
+uv run python -m scripts.audit_leakage
+```
 
 ## Preprocessing Audit
 
-## Ai Usage
+All three models (Linear Bag-of-Words, Bag-of-Embeddings, Transformers) are meant to share this pipeline.
+
+| Step | What happens |
+|---|---|
+| Cleaning | NFKC, decode broken HTML entities, strip tags and backslashes, collapse whitespace |
+| Tokenizing | Lowercase, normalize ’ to ', split into words and punctuation |
+| Vocabulary | Built from training texts only, `min_freq=2`; `<pad>`=0, `<unk>`=1 |
+| Truncation | Keep the first 100 tokens |
+| Padding | Pad to the longest text in the batch, at most 100 |
+
+The vocabulary and length settings are saved in each checkpoint, so evaluation
+reuses them.
+
+**Reproduce** (shows tokens and IDs for three texts, using a limit of 30 so
+that truncation is visible):
+
+```bash
+uv run python -m scripts.peak_collate
+```
+
+### Vocabulary
+
+Built from 94,480 training texts (4,157,282 tokens, 63,685 unique).
+
+| min_freq | Vocabulary size | Validation OOV |
+|---:|---:|---:|
+| 1 | 63,687 | 0.58% |
+| 2 | 41,995 | 0.94% |
+| 3 | 33,536 | 1.27% |
+| 5 | 25,583 | 1.85% |
+
+I use `min_freq=2` as default value. It makes the vocabulary 34% smaller than `min_freq=1`
+while validation OOV stays under 1%. It also puts `<unk>` into the training
+data, so the model can learn from it.
+
+**Reproduce:**
+
+```bash
+uv run python -m scripts.check_vocabulary
+```
+
+### Length and truncation (training split)
+
+| Measure | Value |
+|---|---:|
+| Median tokens | 43 |
+| 95th / 99th percentile | 63 / 85 |
+| Longest text | 209 |
+| Texts truncated at 100 | 397 (0.42%) |
+| Tokens lost | 10,021 (0.24%) |
+| Padding share (batch size 512) | 55.9% |
+
+| Class | Texts truncated |
+|---|---:|
+| World | 58 (0.24%) |
+| Sports | 77 (0.32%) |
+| Business | 39 (0.17%) |
+| Sci/Tech | 223 (0.96%) |
+
+Truncation is rare, but Sci/Tech accounts for 223 of the 397 cut texts.
+
+Padding is high because one long text widens its whole batch: 88.6% of
+batches reach 100 tokens, although the median text has 43.
+
+**Reproduce** (lengths, truncation, padding, then the length histogram):
+
+```bash
+uv run python -m scripts.check_truncation
+uv run python -m scripts.check_batch_length
+uv run python -m scripts.plot_length
+```
+
+### Limitations
+
+- Hyphenated words, decimals and abbreviations such as "U.S." are split apart.
+- Words below `min_freq` and unseen words all become `<unk>`.
+- Anything after token 100 is never seen by the model.
+
+## AI Usage
+| File/Function | How it was used |
+|---|---|
+| `scripts/` | Every scripts is written by AI, used for auditing, checking, taking a look at a single instance of a pipeline |
+| `src/data` | Used the previous project template and asked ai to help me refactor it for this specific dataset |
+| `src/data/clean` | Searched online what's the best near-duplicate detection to used and implement it with the use of AI, also add caching since every run is too slow |

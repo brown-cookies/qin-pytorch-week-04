@@ -13,20 +13,16 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v7
-            - uses: actions/setup-python@v7
+            - uses: astral-sh/setup-uv@18d369b23da25a81e9458561248e1aafff6a70fa
               with:
-                  python-version-file: .python-version
-                  cache: pip
-            - name: Install packages (CPU torch)
-              run: |
-                  python -m pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
-                  python -m pip install --no-deps -e .
+                  enable-cache: true
+            - name: Install packages
+              run: uv sync --locked --extra dev
             - name: Tests
-              run: python -m pytest
-            # Turn these on as the pieces land:
-            # - name: Split dataset        (needs the data download from data prep)
-            #   run: python -m src.main split --out split.json
-            # - name: Smoke training run   (needs a registered model)
-            #   run: python -m src.main train --smoke --out runs/smoke
+              run: uv run --no-sync python -m pytest
+            - name: Split dataset
+              run: uv run --no-sync python -m src.main split --out split.json
+            - name: Smoke training run
+              run: uv run --no-sync python -m src.main train --smoke --out runs/smoke --model linear
             # - name: Evaluate released checkpoint (needs the release and pyproject [tool.reproduce])
-            #   run: python -m scripts.ci
+            #   run: uv run --no-sync python -m scripts.ci

@@ -17,7 +17,7 @@ def main(argv=None) -> int:
             args.out, model_name=args.model, is_smoke=args.smoke,
             lr=args.lr, epochs=args.epochs,
             batch=args.batch, workers=args.workers,
-            resume_from=args.resume_from
+            resume_from=args.resume
         ),
         "split": lambda: command.command_split(args.out),
         "evaluate": lambda: command.command_evaluate(
