@@ -25,6 +25,7 @@ class Bag(nn.Module):
         numerator = (embedding * mask).sum(dim=1)
         denominator = mask.sum(dim=1).clamp(min=1)
         average = numerator / denominator
+
         return self.net(average)
 
     def __str__(self) -> str:

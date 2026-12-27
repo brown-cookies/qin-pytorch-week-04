@@ -114,3 +114,36 @@ together, so their effects cannot be separated.
 **Decision:** keep lr=0.001 and 10 epochs. This fixes the overfitting but does
 not improve the best score. Validation loss was still falling at epoch 10, so a
 little more training might help.
+
+## Run 3: Dropout on the linear and bag-of-embeddings models
+
+**What changed**
+- Added `nn.Dropout(p=0.1)` to the word counts in the linear model and to the
+  averaged embedding in the bag model.
+
+**Why**
+- Trial 1 removed the late-epoch F1 drop but did not clearly raise the best F1.
+  This run tests whether dropout improves it.
+
+**What happened**
+- Linear: mean F1 0.9190 → 0.9187 (−0.0003).
+- Bag: mean F1 0.9149 → 0.9147 (−0.0002).
+- Neither change is meaningful given the variation between seeds.
+- Linear stayed ahead of bag by 0.0040.
+
+**Validation results across three seeds (best checkpoint)**
+
+| Model | Seed | Accuracy | Precision | Recall | F1 |
+|---|---|---|---|---|---|
+| Linear | 1 | 0.9195 | 0.9187 | 0.9186 | 0.9186 |
+| Linear | 2 | 0.9197 | 0.9190 | 0.9189 | 0.9188 |
+| Linear | 3 | 0.9197 | 0.9190 | 0.9189 | 0.9188 |
+| **Linear mean** | | **0.9196** | **0.9189** | **0.9188** | **0.9187** |
+| **Linear std** | | 0.0001 | 0.0002 | 0.0002 | 0.0001 |
+| Bag | 1 | 0.9144 | 0.9136 | 0.9135 | 0.9134 |
+| Bag | 2 | 0.9167 | 0.9160 | 0.9159 | 0.9158 |
+| Bag | 3 | 0.9157 | 0.9149 | 0.9148 | 0.9148 |
+| **Bag mean** | | **0.9156** | **0.9148** | **0.9147** | **0.9147** |
+| **Bag std** | | 0.0012 | 0.0012 | 0.0012 | 0.0012 |
+
+**Decision:** drop dropout for both models. There's no gain after testing it.
