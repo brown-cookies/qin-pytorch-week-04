@@ -93,7 +93,7 @@ models stop generalizing.
 
 ### Trial 1: lr=0.001, 10 epochs
 
-**Change:** learning rate 0.01 → 0.001 and epochs 30 → 10. Both were changed
+**Change:** learning rate 0.01 to 0.001 and epochs 30 to 10. Both were changed
 together, so their effects cannot be separated.
 
 | Model | Seed | Best F1 | Best epoch | Last F1 | Drop |
@@ -126,8 +126,8 @@ little more training might help.
   This run tests whether dropout improves it.
 
 **What happened**
-- Linear: mean F1 0.9190 → 0.9187 (−0.0003).
-- Bag: mean F1 0.9149 → 0.9147 (−0.0002).
+- Linear: mean F1 0.9190 to 0.9187 (−0.0003).
+- Bag: mean F1 0.9149 to 0.9147 (−0.0002).
 - Neither change is meaningful given the variation between seeds.
 - Linear stayed ahead of bag by 0.0040.
 
@@ -147,3 +147,30 @@ little more training might help.
 | **Bag std** | | 0.0012 | 0.0012 | 0.0012 | 0.0012 |
 
 **Decision:** drop dropout for both models. There's no gain after testing it.
+
+## Run 4: Transformer
+ 
+**What changed**
+- Added a small transformer encoder: word and position embeddings one single-head self-attention layer, a feed-forward block, and masked mean
+  pooling.
+ 
+**Why**
+- To test whether a model that can use word order beats the two that ignore it.
+ 
+**What happened**
+- It beat the trivial baseline (mean F1 0.1028 → 0.8921).
+- It did not beat the simpler models. Against Trial 1, mean F1 was 0.0269 below
+  linear (0.8921 vs 0.9190) and 0.0228 below bag (0.8921 vs 0.9149).
+- F1 varied more between seeds (0.8890 to 0.8941), but the gaps to the other
+  models are much larger than that spread.
+- The cause of the gap has not been tested yet.
+ 
+**Validation results across three seeds (best checkpoint)**
+ 
+| Seed | Accuracy | Precision | Recall | F1 |
+|---|---|---|---|---|
+| 1 | 0.8902 | 0.8895 | 0.8892 | 0.8890 |
+| 2 | 0.8943 | 0.8937 | 0.8933 | 0.8932 |
+| 3 | 0.8952 | 0.8943 | 0.8942 | 0.8941 |
+| **Mean** | **0.8932** | **0.8925** | **0.8922** | **0.8921** |
+| **Std** | 0.0027 | 0.0026 | 0.0027 | 0.0027 |
