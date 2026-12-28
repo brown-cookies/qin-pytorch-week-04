@@ -15,9 +15,9 @@ class Config:
     batch_size: int = 512
     epochs: int = 10
     lr: float = 0.001
-    weight_decay: float = 0.01
+    weight_decay: float = 0.1
     num_workers: int = 4
-    select_by: Literal["val_loss", "val_acc", "val_f1"] = "val_loss"
+    select_by: Literal["val_loss", "val_acc", "val_f1"] = "val_f1"
     dataset_root: str = "./datasets"
     split_path: str = "./split.json"
     figures_path: str = "figures"

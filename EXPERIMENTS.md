@@ -223,7 +223,6 @@ consistent gain but does not fix the overfitting.
 
 **Decision:** keep dropout 0.1 and weight decay 0.1 configuration.
 
-
 ## Run 5: all three models with shared settings
 
 **What changed**
@@ -237,7 +236,6 @@ consistent gain but does not fix the overfitting.
 **What happened**
 - Mean F1: linear 0.9192, bag 0.9161, transformer 0.9116.
 - Linear stayed ahead, and the transformer stayed last.
-- The transformer's scores match Diagnosis 2, Trial 2 exactly.
 
 **Validation results across three seeds (best checkpoint)**
 
