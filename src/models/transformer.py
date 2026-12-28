@@ -29,6 +29,7 @@ class Transformer(nn.Module):
         self.n_classes: int = n_classes
         self.embedding = nn.Embedding(self.vocabulary_size, 128, PAD_ID)
         self.pos_embedding = nn.Embedding(preprocessor.max_length, 128)
+        self.dropout = nn.Dropout(0.1)
         self.norm1 = nn.LayerNorm(128)
         self.norm2 = nn.LayerNorm(128)
         self.query = nn.Linear(128, 128)
@@ -47,7 +48,7 @@ class Transformer(nn.Module):
         pos = torch.arange(text_length, device=X.device)
         embed = self.embedding(X)
         pos_embed = self.pos_embedding(pos)
-        x = embed + pos_embed
+        x = self.dropout(embed + pos_embed)
         query = self.query(x)
         key = self.key(x)
         value = self.value(x)
