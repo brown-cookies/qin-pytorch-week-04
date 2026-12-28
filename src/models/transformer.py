@@ -12,7 +12,7 @@ MODEL_NAME: str = "transformer"
 def scaled_dot_product_attention(mask, q, k, v):
     mask = mask.unsqueeze(-2)
     score = (q @ k.transpose(-2, -1)) / math.sqrt(q.shape[-1])
-    score = score.masked_fill(mask, float("-inf"))
+    score = score.masked_fill(~mask, float("-inf"))
     weights = torch.softmax(score, dim=2)
     out = (weights @ v)
 
