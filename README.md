@@ -127,6 +127,19 @@ record each problem I found, the change I tested and what I decided.
 
 ## Validation Results across three seeds
 
+Scores are the mean ± standard deviation over seeds 1, 2 and 3, using the best
+checkpoint by validation F1. Precision, recall and F1 are macro averages.
+
+| Model | Accuracy | Precision | Recall | F1 |
+|---|---|---|---|---|
+| Trivial baseline | 0.2587 | 0.0647 | 0.2500 | 0.1028 |
+| Linear on word counts | 0.9200 ± 0.0003 | 0.9194 ± 0.0004 | 0.9192 ± 0.0003 | 0.9192 ± 0.0003 |
+| Bag of embeddings | 0.9170 ± 0.0009 | 0.9162 ± 0.0009 | 0.9161 ± 0.0009 | 0.9161 ± 0.0009 |
+| Transformer | 0.9125 ± 0.0011 | 0.9119 ± 0.0015 | 0.9117 ± 0.0012 | 0.9116 ± 0.0012 |
+
+The linear model scores highest: 0.0031 F1 above the bag model and 0.0076
+above the transformer.
+
 ## Released Checkpoint: Test Result
 
 ## Model Cost
