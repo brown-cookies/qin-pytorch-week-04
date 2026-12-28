@@ -1,32 +1,23 @@
 import functools as ft
 
 import torch
+from torch.nn.utils.rnn import pad_sequence
 from torch.utils.data import DataLoader
 
 from src.data.vocabulary import PAD_ID
 
 
-def _get_max_width(token_ids):
-    return max(1, max(map(len, token_ids)))
-
-
 def _collate(batch, preprocessor):
     texts, labels = zip(*batch)
     token_ids = [preprocessor.transform(t) for t in texts]
+    truncated_token_ids = [
+        torch.tensor(t[:preprocessor.max_length], dtype=torch.long)
+        for t in token_ids
+    ]
+    X = pad_sequence(truncated_token_ids, batch_first=True, padding_value=PAD_ID)
 
-    max_width = min(_get_max_width(token_ids), preprocessor.max_length)
-
-    truncated_padded_tokens_ids = []
-    for row in token_ids:
-        if len(row) > max_width:
-            truncated = row[:max_width]
-            truncated_padded_tokens_ids.append(truncated)
-        else:
-            missing = max_width - len(row)
-            pad = [PAD_ID] * missing
-            truncated_padded_tokens_ids.append(row + pad)
-
-    X = torch.tensor(truncated_padded_tokens_ids, dtype=torch.long)
+    if X.size(1) == 0:
+        X = torch.full((len(texts), 1), PAD_ID, dtype=torch.long)
 
     return X, torch.tensor(labels, dtype=torch.long)
 

@@ -15,7 +15,7 @@ class Config:
     batch_size: int = 512
     epochs: int = 10
     lr: float = 0.001
-    weight_decay: float = 0.01
+    weight_decay: float = 0.1
     num_workers: int = 4
     select_by: Literal["val_loss", "val_acc", "val_f1"] = "val_f1"
     dataset_root: str = "./datasets"
@@ -26,11 +26,7 @@ class Config:
     max_length: int = 100
 
 
-def get_config(*,
-               is_smoke: bool = False, lr: float | None = None,
-               epochs: int | None = None, batch: int | None = None,
-               workers: int | None = None
-               ) -> Config:
+def get_config(*, is_smoke: bool = False, lr: float | None = None, epochs: int | None = None, batch: int | None = None, workers: int | None = None) -> Config:
     """Build the Config for this run."""
     cfg = Config()
 

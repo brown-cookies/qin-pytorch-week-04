@@ -54,6 +54,57 @@ repository does not redistribute it. See [ATTRIBUTION.md](ATTRIBUTION.md).
 The raw data has 120,000 train and 7,600 test rows. Exact copies and near-copies were removed before
 splitting (see [Leakage Audit](#leakage-audit)).
 
+## Transformer shapes, layer by layer
+ 
+### Legend
+ 
+| Symbol | Meaning |
+|---|---|
+| B | Batch size, the number of texts processed together |
+| text_length | Number of tokens per text, `X.shape[1]`, at most `preprocessor.max_length` = 100 |
+| vocabulary_size | 41,995 |
+| n_classes | Number of output classes (4) |
+| 128 | Embedding dimension |
+ 
+| Code | Output shape | Formula | Params |
+|---|---|---|---|
+| `X` | (B, text_length) | n/a | 0 |
+| `mask = torch.ne(X, PAD_ID)` | (B, text_length) | n/a | 0 |
+| `pos = torch.arange(text_length)` | (text_length) | n/a | 0 |
+| `embed = self.embedding(X)` | (B, text_length, 128) | lookup in a (vocabulary_size, 128) table | 128×vocabulary_size |
+| `pos_embed = self.pos_embedding(pos)` | (text_length, 128) | lookup in a (100, 128) table | 12,800 |
+| `x = self.dropout(embed + pos_embed)` | (B, text_length, 128) | broadcast over B | 0 |
+| `query = self.query(x)` | (B, text_length, 128) | 128×128 + 128 | 16,512 |
+| `key = self.key(x)` | (B, text_length, 128) | 128×128 + 128 | 16,512 |
+| `value = self.value(x)` | (B, text_length, 128) | 128×128 + 128 | 16,512 |
+| `k.transpose(-2, -1)` | (B, 128, text_length) | swaps the last two axes | 0 |
+| `score` | (B, text_length, text_length) | q @ kᵀ / √128 | 0 |
+| `mask.unsqueeze(-2)` | (B, 1, text_length) | broadcasts to `score` | 0 |
+| `score.masked_fill(~mask, -inf)` | (B, text_length, text_length) | n/a | 0 |
+| `weights = torch.softmax(score, dim=2)` | (B, text_length, text_length) | each row sums to 1 | 0 |
+| `out = weights @ v` | (B, text_length, 128) | weighted sum of values | 0 |
+| `norm1 = self.norm1(x + out)` | (B, text_length, 128) | 2×128 | 256 |
+| `self.ffn[0]`, Linear(128, 256) | (B, text_length, 256) | 128×256 + 256 | 33,024 |
+| `self.ffn[1]`, ReLU | (B, text_length, 256) | n/a | 0 |
+| `self.ffn[2]`, Linear(256, 128) | (B, text_length, 128) | 256×128 + 128 | 32,896 |
+| `norm2 = self.norm2(norm1 + ffn)` | (B, text_length, 128) | 2×128 | 256 |
+| `mask.unsqueeze(-1)` | (B, text_length, 1) | broadcasts over the 128 features | 0 |
+| `numerator` | (B, 128) | sum of `norm2` over real tokens | 0 |
+| `denominator` | (B, 1) | number of real tokens, at least 1 | 0 |
+| `average` | (B, 128) | numerator / denominator | 0 |
+| `self.net(average)` | (B, n_classes) | 128×4 + 4 | 516 |
+ 
+**Total parameters:** `128×41,995 + 129,284 = 5,504,644`
+
+### Why I built it this way
+ 
+1. Why the mask hides key columns, and what handles the padded query rows.
+  - The mask hides the paddings in the key dimension, even though they can still calculate attention output, they are ignored in mean mask pooling
+2. Why position embeddings, and what the model would lose without them.
+  - It uses position embeddings so that the token knows word-order, without it, if the tokens were shuffled, the deciding outcome still the same
+3. Why mean pooling over real tokens only.
+  - If mean meaning also includes the padding, it dillutes the average vector to a non-usable PAD token which is just a noise to the model
+
 ## Reproducibility
 
 ### Quick Setup
@@ -126,6 +177,19 @@ happened, and the validation scores for seeds 1, 2 and 3. The diagnosis entries
 record each problem I found, the change I tested and what I decided.
 
 ## Validation Results across three seeds
+
+Scores are the mean ± standard deviation over seeds 1, 2 and 3, using the best
+checkpoint by validation F1. Precision, recall and F1 are macro averages.
+
+| Model | Accuracy | Precision | Recall | F1 |
+|---|---|---|---|---|
+| Trivial baseline | 0.2587 | 0.0647 | 0.2500 | 0.1028 |
+| Linear on word counts | 0.9200 ± 0.0003 | 0.9194 ± 0.0004 | 0.9192 ± 0.0003 | 0.9192 ± 0.0003 |
+| Bag of embeddings | 0.9170 ± 0.0009 | 0.9162 ± 0.0009 | 0.9161 ± 0.0009 | 0.9161 ± 0.0009 |
+| Transformer | 0.9125 ± 0.0011 | 0.9119 ± 0.0015 | 0.9117 ± 0.0012 | 0.9116 ± 0.0012 |
+
+The linear model scores highest: 0.0031 F1 above the bag model and 0.0076
+above the transformer.
 
 ## Released Checkpoint: Test Result
 
