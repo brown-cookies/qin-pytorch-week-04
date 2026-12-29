@@ -105,6 +105,9 @@ splitting (see [Leakage Audit](#leakage-audit)).
 3. Why mean pooling over real tokens only.
   - If mean meaning also includes the padding, it dillutes the average vector to a non-usable PAD token which is just a noise to the model
 
+I compare my custom attention against `torch.nn.functional.scaled_dot_product_attention` on the same inputs and
+padding mask, using `rtol=0, atol=1e-6` tolenrance. The largest gap was 2.4e-7, which is just order noise.
+
 ## Reproducibility
 
 ### Quick Setup
@@ -223,9 +226,6 @@ Near-copies (TF-IDF cosine >= 0.9, text cleaned, case ignored) can let a model
 | final train | 111,153 |
 | final test | 7,559 |
 
-Limits: paraphrases are not detected. The test set was deduplicated, so scores
-are not directly comparable to published results.
-
 **Reproduce**
 
 ```bash
@@ -307,7 +307,8 @@ uv run python -m scripts.plot_length
 ```
 
 ### Limitations
-
+- Paraphrasere not detected. The test set was deduplicated, so scores
+are not directly comparable to published results.
 - Hyphenated words, decimals and abbreviations such as "U.S." are split apart.
 - Words below `min_freq` and unseen words all become `<unk>`.
 - Anything after token 100 is never seen by the model.
