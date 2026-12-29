@@ -195,6 +195,14 @@ above the transformer.
 
 ## Model Cost
 
+Hardware: Ryzen 7 5700X, CPU only
+
+| Model | Trainable params | Total params | Train s/epoch, CPU | Checkpoint size | CPU inference / text |
+|---|---:|---:|---:|---:|---:|
+| linear | 167,984 | 167,984 | ~4s/epoch | ~2.7 MB | 0.069 ± 0.000 ms |
+| bag | 5,375,876 | 5,375,876 | ~5s/epoch | ~65.2 MB | 0.077 ± 0.001 ms |
+| transformer | 5,504,644 | 5,504,644 | ~47s/epoch | ~66.8 MB | 0.265 ± 0.011 ms |
+
 ## Error Analysis
 
 ## Leakage Audit
