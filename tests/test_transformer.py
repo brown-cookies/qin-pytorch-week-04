@@ -3,6 +3,7 @@ import torch
 from torch import nn
 
 from src.data.preprocessor import Preprocessor
+from src.data.vocabulary import PAD_ID
 from src.models.transformer import Transformer, scaled_dot_product_attention
 
 
@@ -32,7 +33,6 @@ def test_init_without_vocabulary_raises():
         Transformer(n_classes=4, preprocessor=Preprocessor())
 
 
-
 def test_custom_attention_matches_torch():
     torch.manual_seed(127)
 
@@ -48,3 +48,10 @@ def test_custom_attention_matches_torch():
     print(f"max abs gap: {gap:.2e}")
 
     assert torch.allclose(my_attention, torch_attention, rtol=0.0, atol=1e-6)
+
+
+def test_padding_does_not_change_logits(model):
+    short = torch.tensor([[2, 3, 4]])
+    padded = torch.tensor([[2, 3, 4, PAD_ID, PAD_ID]])
+
+    torch.testing.assert_close(model(short), model(padded))
