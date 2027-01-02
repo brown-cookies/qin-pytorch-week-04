@@ -44,15 +44,16 @@ revision `eb185aa`. It is downloaded on first use and verified with SHA-256.
 repository does not redistribute it. See [ATTRIBUTION.md](ATTRIBUTION.md).
 
 ### Splits
-
+ 
 | Split | Rows | Where it comes from |
 |---|---:|---|
-| Train | ~94,480 | 85% of the cleaned official train split |
-| Validation | ~16,673 | 15% of the cleaned official train split, stratified by class |
-| Test | 7,559 | cleaned official test split |
-
-The raw data has 120,000 train and 7,600 test rows. Exact copies and near-copies were removed before
-splitting (see [Leakage Audit](#leakage-audit)).
+| Train | 94,480 | 85% of the cleaned official train split |
+| Validation | 16,673 | 15% of the cleaned official train split, stratified by class |
+| Test | 7,600 | official test split, text cleaned, no rows removed |
+ 
+The raw data has 120,000 train and 7,600 test rows. Exact copies and near-copies are removed from train
+only, before it is split into train and validation. The official test split is kept whole (see
+[Leakage Audit](#leakage-audit)).
 
 ## Transformer shapes, layer by layer
  
@@ -94,7 +95,7 @@ splitting (see [Leakage Audit](#leakage-audit)).
 | `average` | (B, 128) | numerator / denominator | 0 |
 | `self.net(average)` | (B, n_classes) | 128×4 + 4 | 516 |
  
-**Total parameters:** `128×41,995 + 129,284 = 5,504,644`
+**Total parameters:** `128 × 41,995 + 129,284 = 5,504,644`
 
 ### Why I built it this way
  
@@ -212,7 +213,7 @@ Hardware: Ryzen 7 5700X, CPU only
 
 Near-copies (TF-IDF cosine >= 0.9, text cleaned, case ignored) can let a model
 "remember" test articles, so I checked for them before splitting.
-
+ 
 | Check | Rows |
 |---|---:|
 | raw train | 120,000 |
@@ -221,10 +222,19 @@ Near-copies (TF-IDF cosine >= 0.9, text cleaned, case ignored) can let a model
 | train rows removed: near-copy of a test text | 1,155 |
 | train rows removed: exact duplicate of a train row | 172 |
 | train rows removed: near-duplicate of a train row | 7,507 |
-| test rows removed: exact duplicate | 0 |
-| test rows removed: near-duplicate | 41 |
 | final train | 111,153 |
-| final test | 7,559 |
+| final test | 7,600 |
+ 
+What is left after cleaning:
+ 
+| Check | Rows |
+|---|---:|
+| exact duplicates inside train (ignoring case) | 0 |
+| exact duplicates inside test (ignoring case) | 0 |
+| test texts also in train (ignoring case) | 0 |
+| train rows with a near-duplicate (cosine >= 0.9) | 36 |
+| test rows with a near-duplicate (cosine >= 0.9) | 85 |
+| test rows close to a train row (cosine >= 0.9) | 0 |
 
 **Reproduce**
 
@@ -308,7 +318,7 @@ uv run python -m scripts.plot_length
 
 ### Limitations
 - Paraphrasere not detected. The test set was deduplicated, so scores
-are not directly comparable to published results.
+  are not directly comparable to published results.
 - Hyphenated words, decimals and abbreviations such as "U.S." are split apart.
 - Words below `min_freq` and unseen words all become `<unk>`.
 - Anything after token 100 is never seen by the model.

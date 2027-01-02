@@ -7,16 +7,18 @@ import pandas as pd
 
 from src.data import clean as clean_module
 from src.data.clean import (
-    NEAR_DUP_THRESHOLD, clean_text, deduplicate, drop_near_deduplicate,
+    NEAR_DUP_THRESHOLD,
+    clean_text,
+    deduplicate,
+    drop_near_deduplicate,
     drop_train_test_overlap,
 )
 from src.data.download import DATASET_DIRNAME, FILES, get_dataset_paths
 
-
 CLASS_NAMES = ["World", "Sports", "Business", "Sci/Tech"]
 COLUMNS = ["text", "label"]
 
-CACHE_VERSION = 3
+CACHE_VERSION = 4
 CACHE_PREFIX = "clean-"
 
 
@@ -30,8 +32,6 @@ def _build(paths):
 
     train = drop_train_test_overlap(train, test)
     train = drop_near_deduplicate(deduplicate(train))
-
-    test = drop_near_deduplicate(deduplicate(test))
 
     return train, test
 
