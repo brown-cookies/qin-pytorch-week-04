@@ -52,6 +52,6 @@ def test_custom_attention_matches_torch():
 
 def test_padding_does_not_change_logits(model):
     short = torch.tensor([[2, 3, 4]])
-    padded = torch.tensor([[2, 3, 4, PAD_ID, PAD_ID]])
+    padded = torch.tensor([[2, 3, 4] + [PAD_ID] * 97])
 
     torch.testing.assert_close(model(short), model(padded))
