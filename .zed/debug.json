@@ -1,5 +1,13 @@
 [
   {
+    "label": "Debug Test file",
+    "adapter": "Debugpy",
+    "request": "launch",
+    "module": "pytest",
+    "args": ["$ZED_FILE", "-s"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
     "label": "Debug Linear Model Pipeline",
     "adapter": "Debugpy",
     "request": "launch",
@@ -21,6 +29,17 @@
     "request": "launch",
     "module": "src.main",
     "args": ["run", "--model", "transformer", "--epochs", "3"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "Debug Transformer Padding finite logits gives NaN",
+    "adapter": "Debugpy",
+    "request": "launch",
+    "module": "pytest",
+    "args": [
+      "tests/test_transformer.py::test_all_padding_row_gives_finite_logits",
+      "-s"
+    ],
     "cwd": "$ZED_WORKTREE_ROOT"
   },
 ]

@@ -14,6 +14,7 @@ def scaled_dot_product_attention(mask, q, k, v):
     score = (q @ k.transpose(-2, -1)) / math.sqrt(q.shape[-1])
     score = score.masked_fill(~mask, float("-inf"))
     weights = torch.softmax(score, dim=2)
+    weights = weights.masked_fill(~mask, 0)
     out = (weights @ v)
 
     return out

@@ -55,3 +55,10 @@ def test_padding_does_not_change_logits(model):
     padded = torch.tensor([[2, 3, 4] + [PAD_ID] * 97])
 
     torch.testing.assert_close(model(short), model(padded))
+
+
+def test_all_padding_row_gives_finite_logits(model):
+    logits = model(torch.tensor([[PAD_ID, PAD_ID]]))
+
+    assert logits.shape == (1, 4)
+    assert torch.isfinite(logits).all()
