@@ -14,7 +14,8 @@ from src.main import main
 
 CFG = Config()
 
-N_TRAIN, N_TEST = 111_153, 7_559
+N_TRAIN = 111_153
+N_TEST = 7_600
 
 
 @pytest.fixture(scope="module")

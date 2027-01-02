@@ -4,10 +4,14 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.neighbors import NearestNeighbors
 
 from src.data.clean import (
-    NEAR_DUP_THRESHOLD, clean_text, deduplicate, drop_near_deduplicate,
+    NEAR_DUP_THRESHOLD,
+    clean_text,
+    deduplicate,
+    drop_near_deduplicate,
     drop_train_test_overlap,
 )
 from src.data.download import get_dataset_paths
+from src.data.pipeline import _build
 
 DATASET_ROOT = "./datasets"
 
@@ -37,14 +41,6 @@ def stage_sizes(raw_train: pd.DataFrame, raw_test: pd.DataFrame) -> dict:
     sizes["train rows removed: near-duplicate of a train row"] = before - \
         len(train)
 
-    before = len(test)
-    test = deduplicate(test)
-    sizes["test rows removed: exact duplicate"] = before - len(test)
-
-    before = len(test)
-    test = drop_near_deduplicate(test)
-    sizes["test rows removed: near-duplicate"] = before - len(test)
-
     sizes["final train"] = len(train)
     sizes["final test"] = len(test)
 
@@ -52,22 +48,28 @@ def stage_sizes(raw_train: pd.DataFrame, raw_test: pd.DataFrame) -> dict:
 
 
 def _closest_other(x) -> np.ndarray:
-    nn = NearestNeighbors(n_neighbors=2, metric="cosine",
-                          algorithm="brute", n_jobs=-1).fit(x)
+    nn = NearestNeighbors(
+        n_neighbors=2, metric="cosine",
+        algorithm="brute", n_jobs=-1
+    ).fit(x)
     distance, _ = nn.kneighbors(x)
+
     return 1 - distance[:, 1]
 
 
-def leftover_counts(train: pd.DataFrame, test: pd.DataFrame,
-                    threshold: float = NEAR_DUP_THRESHOLD) -> dict:
+def leftover_counts(train: pd.DataFrame, test: pd.DataFrame, threshold: float = NEAR_DUP_THRESHOLD) -> dict:
     """Rows that still have a close partner. One TF-IDF fit on train + test."""
     tfidf = TfidfVectorizer(stop_words="english").fit(
-        pd.concat([train["text"], test["text"]]))
+        pd.concat([train["text"], test["text"]])
+    )
     x_train, x_test = tfidf.transform(
-        train["text"]), tfidf.transform(test["text"])
+        train["text"]), tfidf.transform(test["text"]
+    )
 
-    nn = NearestNeighbors(n_neighbors=1, metric="cosine",
-                          algorithm="brute", n_jobs=-1).fit(x_train)
+    nn = NearestNeighbors(
+        n_neighbors=1, metric="cosine",
+        algorithm="brute", n_jobs=-1
+    ).fit(x_train)
     distance, _ = nn.kneighbors(x_test)
 
     return {
@@ -103,9 +105,14 @@ def main() -> None:
     result = stage_sizes(raw_train, raw_test)
     print_table("PIPELINE (what was removed)", result["sizes"])
 
+    # the table above must describe the same data that src/ builds
+    train, test = _build(paths)
+    if not (result["train"].equals(train) and result["test"].equals(test)):
+        raise SystemExit("audit steps differ from _build(); update stage_sizes()")
+
     print("\nChecking the cleaned data, this takes a few minutes...", flush=True)
     print_table("AFTER CLEANING (what is left)",
-                leftover_counts(result["train"], result["test"]))
+                leftover_counts(train, test))
 
 
 if __name__ == "__main__":

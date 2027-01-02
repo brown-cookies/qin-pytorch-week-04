@@ -4,12 +4,16 @@ import pytest
 from pandas.api.types import is_integer_dtype, is_string_dtype
 
 from src.data.clean import (
-    clean_text, deduplicate, drop_near_deduplicate, drop_train_test_overlap,
+    clean_text,
+    deduplicate,
+    drop_near_deduplicate,
+    drop_train_test_overlap,
 )
 from src.data.pipeline import CLASS_NAMES, COLUMNS, check_frames
 from src.data.split import split_indices
 
-N_TRAIN, N_TEST = 111_153, 7_559
+N_TRAIN = 111_153
+N_TEST = 7_600
 
 OIL = "Oil prices surge as supply fears grip global markets"
 TEAM = "Champions clinch the title after dramatic overtime victory"
